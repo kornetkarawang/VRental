@@ -1,0 +1,19 @@
+{
+  "name": "rentalps-virtual-server",
+  "version": "1.0.0",
+  "description": "Backend Socket.io, WebRTC Signaling & Billing Timer untuk RentalPS Virtual",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

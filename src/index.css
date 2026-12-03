@@ -1,0 +1,325 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #161a24;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Outfit', system-ui, sans-serif;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+}
+
+/* ==========================================================================
+   PlayStation Virtual Controller Overlay (src/ui/VirtualController.js)
+   ========================================================================== */
+.ps-virtual-controller {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 84px 16px 14px;
+  z-index: 15;
+}
+
+.ps-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ps-bottom-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ps-cluster {
+  pointer-events: auto;
+  background: rgba(16, 19, 28, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 16px;
+  padding: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.ps-shoulders-left,
+.ps-shoulders-right {
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+
+.ps-cluster-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #94a3b8;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.ps-cross-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 5px;
+}
+
+.ps-dpad-center {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: #171b24;
+  border: 1px solid rgba(100, 116, 139, 0.45);
+}
+
+.ps-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  touch-action: none;
+  cursor: pointer;
+  transition: transform 65ms ease, background-color 80ms ease, border-color 80ms ease;
+}
+
+.ps-shoulder {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: #222633;
+  border: 1px solid #475569;
+}
+
+.ps-shoulder.is-active {
+  background: #f59e0b;
+  color: #090d16;
+  border-color: #fde68a;
+  transform: scale(0.95);
+}
+
+.ps-dpad {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: #222633;
+  border: 1px solid #475569;
+  color: #e2e8f0;
+}
+
+.ps-dpad.is-active {
+  background: #475569;
+  border-color: #fbbf24;
+  color: #fde047;
+  transform: scale(0.93);
+}
+
+.ps-face {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  background: #1b1f29;
+  border: 2px solid #475569;
+}
+
+.ps-face.is-active {
+  background: #334155;
+  transform: scale(0.91);
+}
+
+.ps-triangle.is-active { border-color: #34d399; }
+.ps-circle.is-active { border-color: #fb7185; }
+.ps-cross.is-active { border-color: #38bdf8; }
+.ps-square.is-active { border-color: #f472b6; }
+
+.ps-center-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.ps-sys-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.ps-sys-btn {
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  background: #222633;
+  border: 1px solid #475569;
+  color: #cbd5e1;
+}
+
+.ps-sys-btn.is-active {
+  background: #f59e0b;
+  color: #090d16;
+  border-color: #fde68a;
+}
+
+.ps-action-pill {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.ps-rom-btn {
+  background: #1e293b;
+  border-color: #475569;
+  color: #38bdf8;
+}
+
+.ps-rom-btn:hover {
+  background: #283548;
+}
+
+.ps-stand-btn {
+  background: #7f1d1d;
+  border-color: #ef4444;
+  color: #fef2f2;
+}
+
+.ps-stand-btn:hover {
+  background: #991b1b;
+}
+
+/* Mobile Compact Responsive Ergonomics */
+@media (max-width: 767px) {
+  .ps-virtual-controller {
+    padding: 150px 8px 10px;
+  }
+
+  .ps-cluster {
+    padding: 7px;
+  }
+
+  .ps-cluster-meta,
+  .ps-key {
+    display: none;
+  }
+
+  .ps-cross-grid {
+    grid-template-columns: repeat(3, 38px);
+    grid-template-rows: repeat(3, 38px);
+    gap: 4px;
+  }
+
+  .ps-dpad,
+  .ps-dpad-center,
+  .ps-face {
+    width: 38px;
+    height: 38px;
+  }
+
+  .ps-center-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 160px;
+    transform: translateX(-50%);
+    padding: 6px 8px;
+    gap: 6px;
+    max-width: 92vw;
+  }
+}
+
+@media (max-height: 500px) {
+  .ps-virtual-controller {
+    padding: 72px 12px 8px;
+  }
+
+  .ps-cluster {
+    padding: 6px;
+  }
+
+  .ps-cluster-meta,
+  .ps-key {
+    display: none;
+  }
+
+  .ps-cross-grid {
+    grid-template-columns: repeat(3, 36px);
+    grid-template-rows: repeat(3, 36px);
+    gap: 3px;
+  }
+
+  .ps-dpad,
+  .ps-dpad-center,
+  .ps-face {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* Landscape orientation helper notice for small portrait phones */
+.portrait-rotate-banner {
+  display: none;
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .portrait-rotate-banner {
+    display: flex;
+  }
+}
+
+/* ==========================================================================
+   Hidden EmulatorJS Host Container & Toolbar Suppression (PS1Machine.js)
+   ========================================================================== */
+.ps1-ejs-hidden-host {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 320px;
+  height: 240px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.ps1-ejs-hidden-host .ejs_menu_bar,
+.ps1-ejs-hidden-host .ejs_virtual_gamepad,
+.ps1-ejs-hidden-host .ejs_context_menu,
+.ps1-ejs-hidden-host .ejs_popup_container,
+.ps1-ejs-hidden-host .ejs_cheat_menu,
+.ps1-ejs-hidden-host .ejs_start_button {
+  display: none !important;
+  visibility: hidden !important;
+}
+

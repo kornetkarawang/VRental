@@ -1,0 +1,333 @@
+// @ts-check
+import * as THREE from 'three';
+import { CrtScreenController } from '../game/crtGame';
+import { PS1Machine } from './PS1Machine.js';
+
+/** @typedef {import('../game/types').GamepadState} GamepadState */
+/** @typedef {import('../game/crtGame').CrtSerializableState} CrtSerializableState */
+
+/**
+ * Detects target EmulatorJS core from ROM filename extension.
+ * @param {string} filename
+ * @returns {'psx' | 'gba' | 'nes' | 'snes'}
+ */
+export function detectCoreFromFilename(filename) {
+  const lower = filename.toLowerCase();
+  if (lower.endsWith('.gba')) return 'gba';
+  if (lower.endsWith('.nes')) return 'nes';
+  if (lower.endsWith('.sfc') || lower.endsWith('.smc')) return 'snes';
+  return 'psx';
+}
+
+/**
+ * Manages the hidden <canvas> emulator output, PS1Machine (EmulatorJS core: psx),
+ * THREE.CanvasTexture binding, ROM loading (.chd/.bin/.iso/.gba),
+ * canvas.captureStream(30) for WebRTC P1 Host, and remote MediaStream playback.
+ */
+export class EmulatorManager {
+  /**
+   * @param {string} stationId
+   * @param {string} initialGameId
+   * @param {{ romUrl?: string, biosUrl?: string, gameTitle?: string }} [machineConfig]
+   */
+  constructor(stationId, initialGameId = 'tekken3', machineConfig = {}) {
+    this.stationId = stationId;
+    this.crt = new CrtScreenController(initialGameId);
+    this.canvas = this.crt.canvas;
+
+    this.ps1Machine = new PS1Machine(stationId, machineConfig);
+    this.wasHost = false;
+
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.texture.minFilter = THREE.LinearFilter;
+    this.texture.magFilter = THREE.LinearFilter;
+
+    /** @type {{ name: string, core: 'psx' | 'gba' | 'nes' | 'snes', sizeKb: number, loadedAt: number } | null} */
+    this.loadedRom = null;
+    /** @type {MediaStream | null} */
+    this.hostStream = null;
+    /** @type {HTMLVideoElement | null} */
+    this.remoteVideoEl = null;
+    /** @type {CanvasRenderingContext2D | null} */
+    this.ctx = this.canvas.getContext('2d');
+    this.romBootTimer = 0;
+  }
+
+  /**
+   * @param {string} gameId
+   * @param {string} [romUrl]
+   * @param {string} [gameTitle]
+   */
+  setBuiltInGame(gameId, romUrl, gameTitle) {
+    if (this.loadedRom) return;
+    this.crt.setGame(gameId);
+    if (romUrl || gameTitle) {
+      this.ps1Machine.setCartridge(romUrl || this.ps1Machine.romUrl, gameTitle);
+    }
+  }
+
+  /**
+   * Loads a user-selected ROM (.chd/.bin/.iso/.gba/.nes/.sfc) into the station's PS1Machine & CRT canvas.
+   * @param {File} file
+   */
+  async loadRom(file) {
+    const core = detectCoreFromFilename(file.name);
+    const sizeKb = Math.max(1, Math.round(file.size / 1024));
+    this.loadedRom = {
+      name: file.name,
+      core,
+      sizeKb,
+      loadedAt: Date.now(),
+    };
+    this.romBootTimer = 2.0;
+
+    await this.ps1Machine.bootLocalFile(file, core);
+    return this.loadedRom;
+  }
+
+  ejectRom() {
+    this.loadedRom = null;
+    this.romBootTimer = 0;
+  }
+
+  /**
+   * Captures a 30fps MediaStream from the emulator canvas for WebRTC P2 & Spectator streaming.
+   * @returns {MediaStream | null}
+   */
+  getOrCreateCaptureStream() {
+    if (this.hostStream) return this.hostStream;
+    const anyCanvas = /** @type {any} */ (this.canvas);
+    if (typeof anyCanvas.captureStream === 'function') {
+      this.hostStream = anyCanvas.captureStream(30);
+      return this.hostStream;
+    }
+    return null;
+  }
+
+  /**
+   * Attaches an incoming WebRTC MediaStream from P1 Host so P2 / Spectators see live video on the 3D TV.
+   * @param {MediaStream} stream
+   */
+  attachRemoteVideoStream(stream) {
+    if (!this.remoteVideoEl) {
+      const video = document.createElement('video');
+      video.autoplay = true;
+      video.muted = true;
+      video.playsInline = true;
+      this.remoteVideoEl = video;
+    }
+    if (this.remoteVideoEl.srcObject !== stream) {
+      this.remoteVideoEl.srcObject = stream;
+      this.remoteVideoEl.play().catch(() => {});
+    }
+  }
+
+  clearRemoteVideoStream() {
+    if (this.remoteVideoEl) {
+      this.remoteVideoEl.srcObject = null;
+      this.remoteVideoEl = null;
+    }
+  }
+
+  /**
+   * Updates the emulator frame & THREE.CanvasTexture for this TV station.
+   *
+   * @param {{
+   *   dt: number,
+   *   isOn: boolean,
+   *   billingSeconds: number,
+   *   stationName: string,
+   *   romUrl?: string,
+   *   gameTitle?: string,
+   *   isHost: boolean,
+   *   isUnattendedOn: boolean,
+   *   p1Pad: GamepadState,
+   *   p2Pad: GamepadState | null,
+   *   hasP2Human: boolean,
+   *   remoteState: CrtSerializableState | undefined,
+   *   onScore?: () => void,
+   *   onBroadcastState?: (state: CrtSerializableState) => void,
+   * }} params
+   */
+  update(params) {
+    const {
+      dt,
+      isOn,
+      billingSeconds,
+      stationName,
+      romUrl,
+      gameTitle,
+      isHost,
+      isUnattendedOn,
+      p1Pad,
+      p2Pad,
+      hasP2Human,
+      remoteState,
+      onScore,
+      onBroadcastState,
+    } = params;
+
+    // Auto-boot PS1Machine when Player 1 sits on this TV station
+    if (isOn && isHost && !this.wasHost) {
+      this.wasHost = true;
+      if (!this.loadedRom) {
+        this.ps1Machine.boot(romUrl || this.ps1Machine.romUrl, gameTitle || this.ps1Machine.gameTitle);
+      }
+    } else if (!isHost && this.wasHost) {
+      this.wasHost = false;
+    }
+
+    if (!isOn && this.ps1Machine.isBooted) {
+      this.ps1Machine.shutdown();
+    }
+
+    // Dispatch EmulatorJS default keyboard events for Player 1 and Player 2 when Host is active
+    if (isOn && isHost) {
+      this.ps1Machine.syncPadToEmulatorKeys('P1', p1Pad);
+      if (hasP2Human && p2Pad) {
+        this.ps1Machine.syncPadToEmulatorKeys('P2', p2Pad);
+      }
+    }
+
+    const liveEjsCanvas = isOn && isHost ? this.ps1Machine.step(dt) : null;
+
+    // 1. Live EmulatorJS <canvas> frame -> THREE.CanvasTexture
+    if (isOn && isHost && liveEjsCanvas && this.ctx) {
+      this.ctx.drawImage(liveEjsCanvas, 0, 0, this.canvas.width, this.canvas.height);
+      this.texture.needsUpdate = true;
+      return;
+    }
+
+    // 2. WebRTC remote stream from P1 -> P2 & Spectators
+    if (
+      isOn &&
+      !isHost &&
+      this.remoteVideoEl &&
+      this.remoteVideoEl.readyState >= 2 &&
+      this.ctx
+    ) {
+      this.ctx.drawImage(this.remoteVideoEl, 0, 0, this.canvas.width, this.canvas.height);
+      this.texture.needsUpdate = true;
+      return;
+    }
+
+    // 3. PS1 SCPH-5501 BIOS Boot Screen right when Player 1 sits down
+    if (isOn && isHost && this.ps1Machine.isBooted && this.ps1Machine.bootStage === 'bios' && this.ctx) {
+      this.ps1Machine.renderBiosBoot(this.ctx, this.canvas.width, this.canvas.height, billingSeconds);
+      this.texture.needsUpdate = true;
+      return;
+    }
+
+    // 4. Custom ROM local BIOS/input monitor
+    if (isOn && this.loadedRom && this.ctx) {
+      if (this.romBootTimer > 0) {
+        this.romBootTimer = Math.max(0, this.romBootTimer - dt);
+      }
+      this.renderCustomRomFrame(p1Pad, billingSeconds);
+      this.texture.needsUpdate = true;
+      return;
+    }
+
+    // 5. Built-in interactive CRT game simulation / Remote state mirror
+    if (isOn && (isHost || isUnattendedOn)) {
+      this.crt.stepSimulation(dt, p1Pad, p2Pad, hasP2Human, onScore);
+      if (isHost && onBroadcastState) {
+        onBroadcastState(this.crt.getSerializableState());
+      }
+    } else if (isOn && remoteState) {
+      this.crt.applyRemoteState(remoteState);
+    }
+
+    this.crt.render(isOn, billingSeconds, stationName);
+    this.texture.needsUpdate = true;
+  }
+
+  /**
+   * Renders custom ROM BIOS / interactive test screen when a .bin/.iso/.gba file is loaded.
+   * @param {GamepadState} pad
+   * @param {number} billingSeconds
+   */
+  renderCustomRomFrame(pad, billingSeconds) {
+    if (!this.ctx || !this.loadedRom) return;
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+
+    ctx.fillStyle = this.loadedRom.core === 'gba' ? '#1e1b4b' : '#090d16';
+    ctx.fillRect(0, 0, w, h);
+
+    // Header bar
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(0, 0, w, 24);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(`CORE: ${this.loadedRom.core.toUpperCase()}`, 8, 16);
+
+    const mins = String(Math.floor(billingSeconds / 60)).padStart(2, '0');
+    const secs = String(billingSeconds % 60).padStart(2, '0');
+    ctx.textAlign = 'right';
+    ctx.fillText(`${mins}:${secs}`, w - 8, 16);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(this.loadedRom.name.slice(0, 26), w / 2, 54);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '10px monospace';
+    ctx.fillText(
+      this.romBootTimer > 0 ? 'MEMBACA BIOS & ISO HEADER...' : `SIAP DIMAINKAN (${this.loadedRom.sizeKb} KB)`,
+      w / 2,
+      74,
+    );
+
+    // Live interactive controller input readout inside the ROM screen
+    const activeButtons = [];
+    if (pad.up) activeButtons.push('UP');
+    if (pad.down) activeButtons.push('DOWN');
+    if (pad.left) activeButtons.push('LEFT');
+    if (pad.right) activeButtons.push('RIGHT');
+    if (pad.triangle) activeButtons.push('△');
+    if (pad.circle) activeButtons.push('○');
+    if (pad.cross) activeButtons.push('×');
+    if (pad.square) activeButtons.push('□');
+    if (pad.l1) activeButtons.push('L1');
+    if (pad.l2) activeButtons.push('L2');
+    if (pad.r1) activeButtons.push('R1');
+    if (pad.r2) activeButtons.push('R2');
+    if (pad.start) activeButtons.push('START');
+    if (pad.select) activeButtons.push('SELECT');
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(24, 96, w - 48, 52);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeRect(24, 96, w - 48, 52);
+
+    ctx.fillStyle = activeButtons.length > 0 ? '#4ade80' : '#64748b';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(
+      activeButtons.length > 0 ? activeButtons.join(' ') : 'TEKAN TOMBOL STIK...',
+      w / 2,
+      126,
+    );
+    ctx.textAlign = 'left';
+
+    // CRT scanlines
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < h; y += 3) {
+      ctx.fillRect(0, y, w, 1);
+    }
+  }
+
+  dispose() {
+    this.ps1Machine.dispose();
+    this.clearRemoteVideoStream();
+    if (this.hostStream) {
+      this.hostStream.getTracks().forEach((t) => t.stop());
+      this.hostStream = null;
+    }
+    this.texture.dispose();
+  }
+}

@@ -1,0 +1,76 @@
+// @ts-check
+import * as THREE from 'three';
+
+/** @typedef {import('../game/types').PlayerData} PlayerData */
+/** @typedef {import('../game/types').TvStationData} TvStationData */
+/** @typedef {import('../game/types').ShellState} ShellState */
+
+const _camGoal = new THREE.Vector3();
+const _lookGoal = new THREE.Vector3();
+
+export class CameraController {
+  /**
+   * @param {THREE.PerspectiveCamera} camera
+   */
+  constructor(camera) {
+    this.camera = camera;
+    this.currentLookAt = new THREE.Vector3(0, 0.9, -0.5);
+  }
+
+  /**
+   * Smoothly animates camera between Title Pan, Isometric Avatar Follow, and Seated CRT Zoom-In.
+   *
+   * @param {number} dt
+   * @param {number} elapsed
+   * @param {ShellState} shellState
+   * @param {PlayerData | null} selfPlayer
+   * @param {TvStationData[]} stations
+   */
+  update(dt, elapsed, shellState, selfPlayer, stations) {
+    if (shellState === 'title') {
+      const angle = elapsed * 0.18;
+      _camGoal.set(Math.sin(angle) * 8.2, 7.6, Math.cos(angle) * 8.6);
+      _lookGoal.set(0, 0.9, -0.8);
+      const alpha = 1 - Math.exp(-3 * dt);
+      this.camera.position.lerp(_camGoal, alpha);
+      this.currentLookAt.lerp(_lookGoal, alpha);
+    } else if (selfPlayer?.seatedAt) {
+      const st = stations.find((s) => s.id === selfPlayer.seatedAt?.stationId);
+      if (st) {
+        const fX = Math.sin(st.rotationY);
+        const fZ = Math.cos(st.rotationY);
+        // Aspect-aware distance so CRT screen fits cleanly on both desktop & portrait mobile
+        const camDist = this.camera.aspect < 1 ? Math.min(2.95, 1.35 / this.camera.aspect) : 1.36;
+        const camHeight = this.camera.aspect < 1 ? 1.30 : 1.38;
+
+        _camGoal.set(st.position.x + fX * camDist, camHeight, st.position.z + fZ * camDist);
+        _lookGoal.set(
+          st.position.x + fX * 0.2,
+          this.camera.aspect < 1 ? 1.02 : 1.08,
+          st.position.z + fZ * 0.2,
+        );
+
+        this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 9.0, dt);
+        this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camGoal.y, 9.0, dt);
+        this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camGoal.z, 9.0, dt);
+
+        this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _lookGoal.x, 10.0, dt);
+        this.currentLookAt.y = THREE.MathUtils.damp(this.currentLookAt.y, _lookGoal.y, 10.0, dt);
+        this.currentLookAt.z = THREE.MathUtils.damp(this.currentLookAt.z, _lookGoal.z, 10.0, dt);
+      }
+    } else if (selfPlayer) {
+      _camGoal.set(selfPlayer.position.x + 6.8, 7.8, selfPlayer.position.z + 7.4);
+      _lookGoal.set(selfPlayer.position.x, 0.85, selfPlayer.position.z - 0.3);
+
+      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 5.0, dt);
+      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camGoal.y, 5.0, dt);
+      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camGoal.z, 5.0, dt);
+
+      this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _lookGoal.x, 6.0, dt);
+      this.currentLookAt.y = THREE.MathUtils.damp(this.currentLookAt.y, _lookGoal.y, 6.0, dt);
+      this.currentLookAt.z = THREE.MathUtils.damp(this.currentLookAt.z, _lookGoal.z, 6.0, dt);
+    }
+
+    this.camera.lookAt(this.currentLookAt);
+  }
+}

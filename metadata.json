@@ -1,0 +1,6 @@
+{
+  "name": "RentalPS Virtual",
+  "description": "Dunia 3D Isometrik Ruko Rental PlayStation Indonesia multiplayer dengan TV CRT, kursi P1/P2, billing timer, WebRTC signaling, dan Virtual Gamepad.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
