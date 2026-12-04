@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- **Dynamic PS1 ROM catalog** — backend scans a runtime assets folder (`ASSETS_DIR`, default
+  `public/`) and lists every playable ROM in the in-TV game dropdown, no rebuild needed.
+  - `server/roms.js`: extension→core detection (PS1 `chd/cue/bin/iso/pbp`, plus GBA/SNES/NES/N64/
+    Sega/PCE), title from filename, unique ids, URL-encoded `romUrl`.
+  - `server/state.js`: dynamic `state.games`, `setGameCatalog()`, `selectStationGame()` validation
+    and per-station `core`.
+  - New endpoints `GET /api/games`; catalog refresh on connect + `tv:selectGame`.
+- **Runtime asset serving** — `/roms`, `/bios`, `/emulatorjs` served as static files (Range-capable
+  for large ROMs) from `ASSETS_DIR`; `EMULATORJS_DIR` lets EmulatorJS live separately (baked image).
+- **WebRTC TURN (coturn)** — `server/turn.js` builds short-lived HMAC credentials; `GET
+  /api/webrtc-config` returns STUN + optional TURN; the client fetches ICE servers on connect and
+  refreshes every ~25 min. Degrades to STUN-only when TURN is not configured. Ships
+  `coturn/turnserver.conf.example`.
+- **Admin ROM management from the web UI** — token/password-protected routes `GET /api/admin/config`,
+  `POST /api/admin/roms` (streaming raw upload with size cap + anti path-traversal sanitizer),
+  `DELETE /api/admin/roms/:name`; new `RomAdminModal` (progress, list, delete); uploads broadcast
+  `games:updated` to all players.
+- **Admin password protection** — the panel is gated by a password verified server-side against a
+  hardcoded scrypt hash (`ADMIN_PASSWORD_HASH` in `server/admin.js`); `scripts/hash-password.mjs`
+  rotates it.
+- **Orientation-aware mobile layout** — `@media (orientation: portrait|landscape)` docks controls to
+  the bottom in portrait (TV fills the top) and splits them LEFT/RIGHT in landscape (TV centered);
+  safe-area insets + `viewport-fit=cover`.
+- **Larger CRT view on phones** — `CameraController` seated framing is orientation-aware and pulls
+  the camera closer so the game screen fills more of the display.
+- **Asset seeding** — `scripts/seed-assets.mjs` copies EmulatorJS + BIOS (renamed to lowercase
+  `scph5501.bin`) + ROMs into `ASSETS_DIR` in one step (local `public/` or VPS `/data/assets`).
+- **Docker deployment** — multi-stage `Dockerfile` (Node 22) that builds the Vite bundle and bakes
+  self-hosted EmulatorJS v4.2.3 into the image; `docker-compose.yml` mounts `./rentalps-assets:/data/assets`
+  so BIOS/ROM/uploads survive image updates; GitHub Actions `.github/workflows/docker.yml`
+  (typecheck + unit tests → buildx push `devlover0594/vrental:latest` + sha).
+- **Tests** — unit tests for ROM scanning, catalog re-pointing, TURN credentials, admin sanitizer /
+  token / password / streaming, and the 4-player controls regression.
+
+### Changed
+- EmulatorJS is **self-hosted** (v4.2.3), not CDN; `EJS_Buttons` all hidden so only the 3D TV + custom
+  gamepad are visible.
+- `buildEmulatorJsDefaultControls()` now returns all **4 player slots** (`0..3`).
+- `/api/ps1-assets` always rescans and maps **every** catalog ROM (not just current station URLs).
+- `PS1Machine` re-fetches `/api/ps1-assets` per boot (no permanent cache).
+- `EmulatorManager` shows a "MEMUAT EMULATOR PS1…" frame while the core loads instead of silently
+  falling back to the built-in simulation.
+- CI secret renamed to **`DOCKERHUB_TOKEN`**; image renamed to **`devlover0594/vrental`**.
+- `.gitignore` now excludes `public/` and `rentalps-assets/` (large/copyrighted runtime assets never
+  enter the repo or the CI image).
+
+### Fixed
+- **EmulatorJS boot crash** — `setupKeys()` in EmulatorJS 4.2.3 iterates players 0..3; the previous
+  `EJS_defaultControls` only had slots 0 & 1, causing `Cannot read properties of undefined (reading
+  '0')` and a hang on the loading screen. Now all four slots are provided.
+- ROM/BIOS/EmulatorJS now actually boot real PS1 games (previously the app could fall back to the
+  built-in demo simulation because `romReady` used a stale, station-only asset map).
+- `EJS_Buttons` key typo `exitEmulador` → `exitEmulator` (removes "not a valid button" warning).
+- `import type` removed from `.js` files; `X-Rom-Name` header is URL-encoded (spaces) and decoded
+  server-side.
+
+### Security
+- Admin uploads require a password (scrypt hash) / optional `ADMIN_TOKEN`; filenames are sanitized
+  against path traversal and restricted to known ROM extensions; upload size is capped
+  (`MAX_ROM_MB`).
+
+[Unreleased]: https://github.com/kornetkarawang/VRental/commits/main
