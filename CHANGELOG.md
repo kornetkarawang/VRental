@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Choose-a-game-before-boot flow** — when a player sits as P1, the TV now shows a game-selection
+  menu (list of ROMs) instead of auto-launching. The EmulatorJS core boots only after a game is
+  picked. A **Ganti Game** button returns to the menu (stopping the emulator) so players can switch
+  titles freely. (`EmulatorManager` `awaitingSelection` state + `renderSelectMenu`, `useMultiplayer`
+  `startSelecting`/`confirmSelection`, `App` game-menu overlay.)
+
 - **Dynamic PS1 ROM catalog** — backend scans a runtime assets folder (`ASSETS_DIR`, default
   `public/`) and lists every playable ROM in the in-TV game dropdown, no rebuild needed.
   - `server/roms.js`: extension→core detection (PS1 `chd/cue/bin/iso/pbp`, plus GBA/SNES/NES/N64/

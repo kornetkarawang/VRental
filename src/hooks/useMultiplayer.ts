@@ -29,6 +29,9 @@ export interface MultiplayerContext {
   sendP2Gamepad: (stationId: string, gamepad: GamepadState) => void;
   broadcastCrtState: (stationId: string, state: CrtSerializableState) => void;
   refreshGames: () => void;
+  selectionRef: React.MutableRefObject<{ stationId: string | null; awaiting: boolean }>;
+  startSelecting: (stationId: string) => void;
+  confirmSelection: (stationId: string, gameId: string) => void;
 }
 
 const DEFAULT_ICE: RTCConfiguration = {
@@ -43,6 +46,7 @@ export function useMultiplayer(): MultiplayerContext {
   const p2RemoteGamepadRef = useRef<GamepadState>(createEmptyGamepad());
   const remoteCrtStatesRef = useRef<Map<string, CrtSerializableState>>(new Map());
   const emulatorRegistryRef = useRef<Map<string, EmulatorManager>>(new Map());
+  const selectionRef = useRef<{ stationId: string | null; awaiting: boolean }>({ stationId: null, awaiting: false });
 
   const peerConnsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
@@ -463,6 +467,17 @@ export function useMultiplayer(): MultiplayerContext {
     socketRef.current?.emit('games:refresh');
   }, []);
 
+  // Enter the game-selection menu for a station (emulator stays stopped until chosen).
+  const startSelecting = useCallback((stationId: string) => {
+    selectionRef.current = { stationId, awaiting: true };
+  }, []);
+
+  // Choose a game: set it on the station and clear awaiting so the emulator boots.
+  const confirmSelection = useCallback((stationId: string, gameId: string) => {
+    socketRef.current?.emit('tv:selectGame', { stationId, gameId });
+    selectionRef.current = { stationId, awaiting: false };
+  }, []);
+
   return {
     connected,
     selfId,
@@ -487,5 +502,8 @@ export function useMultiplayer(): MultiplayerContext {
     sendP2Gamepad,
     broadcastCrtState,
     refreshGames,
+    selectionRef,
+    startSelecting,
+    confirmSelection,
   };
 }

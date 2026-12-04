@@ -27,6 +27,8 @@ export default function App() {
   const [showStationsDrawer, setShowStationsDrawer] = useState(false);
   const [showVpsModal, setShowVpsModal] = useState(false);
   const [showRomAdmin, setShowRomAdmin] = useState(false);
+  const [gameMenuOpen, setGameMenuOpen] = useState(false);
+  const seatedKeyRef = useRef<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [rotateBannerDismissed, setRotateBannerDismissed] = useState(false);
 
@@ -178,6 +180,37 @@ export default function App() {
 
   const seatedSlot = mp.selfPlayer?.seatedAt?.slot || null;
 
+  // When a player newly sits as P1 (host), open the game-selection menu first.
+  // The emulator only boots after a game is chosen (see EmulatorManager).
+  useEffect(() => {
+    const seated = mp.selfPlayer?.seatedAt;
+    if (seated) {
+      const key = `${seated.stationId}:${seated.slot}`;
+      if (key !== seatedKeyRef.current) {
+        seatedKeyRef.current = key;
+        if (seated.slot === 'P1') {
+          mp.startSelecting(seated.stationId);
+          setGameMenuOpen(true);
+        } else {
+          setGameMenuOpen(false);
+        }
+      }
+    } else {
+      seatedKeyRef.current = null;
+      setGameMenuOpen(false);
+    }
+  }, [mp]);
+
+  const handlePickGame = useCallback(
+    (gameId: string) => {
+      if (!activeStation) return;
+      mp.confirmSelection(activeStation.id, gameId);
+      setGameMenuOpen(false);
+      soundEngine.playPsStartup();
+    },
+    [activeStation, mp],
+  );
+
   const handleGamepadButtonChange = useCallback(
     (next: GamepadState) => {
       if (!activeStation) return;
@@ -326,32 +359,23 @@ export default function App() {
                     )}
                   </div>
 
-                  <select
-                    aria-label="Pilih Game"
-                    value={activeStation.gameId}
-                    onChange={(e) => mp.selectGame(activeStation.id, e.target.value)}
-                    className="bg-[#1b2232] border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100 focus:outline-none focus:border-amber-400 max-w-[10rem]"
+                  <span
+                    className="text-xs text-slate-200 font-medium truncate max-w-[9rem]"
+                    title={activeStation.gameTitle}
                   >
-                    {mp.games.length === 0 && <option value={activeStation.gameId}>{activeStation.gameTitle}</option>}
-                    {mp.games.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.title}
-                        {g.core && g.core !== 'psx' ? ` · ${g.core.toUpperCase()}` : ''}
-                      </option>
-                    ))}
-                  </select>
+                    {activeStation.gameTitle}
+                  </span>
 
                   <button
                     type="button"
                     onClick={() => {
-                      mp.refreshGames();
-                      showNotice('Memuat ulang daftar ROM...');
+                      mp.startSelecting(activeStation.id);
+                      setGameMenuOpen(true);
                     }}
-                    aria-label="Muat ulang daftar ROM"
-                    title="Muat ulang daftar ROM dari folder server"
-                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#1b2232] hover:bg-[#243049] border border-slate-700 text-xs font-medium text-slate-100 cursor-pointer whitespace-nowrap"
                   >
-                    <RotateCw className="w-3.5 h-3.5" />
+                    <RotateCw className="w-3.5 h-3.5 text-amber-400" />
+                    Ganti Game
                   </button>
 
                   <div className="flex items-center gap-1.5 font-mono text-xs lg:text-sm font-bold tabular-nums">
@@ -609,6 +633,57 @@ export default function App() {
                 Keluar ke Lobi
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* GAME SELECTION MENU (P1 host, before the emulator boots / on "Ganti Game") */}
+      {gameMenuOpen && activeStation && seatedSlot === 'P1' && shellState === 'playing' && (
+        <div className="fixed inset-0 z-[45] flex items-center justify-center p-4 bg-black/45 pointer-events-auto">
+          <div className="w-full max-w-md max-h-[82vh] overflow-y-auto rounded-2xl bg-[#121621]/98 border border-amber-500/40 shadow-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-xl font-bold text-white">Pilih Game</h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {activeStation.name} · P1 — game dimuat ke emulator setelah dipilih
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  mp.refreshGames();
+                  setToastMsg('Memuat ulang daftar ROM...');
+                  setTimeout(() => setToastMsg((p) => (p === 'Memuat ulang daftar ROM...' ? null : p)), 2600);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                Refresh
+              </button>
+            </div>
+
+            {mp.games.length === 0 ? (
+              <p className="text-sm text-slate-400 py-6 text-center">
+                Belum ada ROM di server. Upload lewat panel <span className="text-amber-300">Upload ROM</span>.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {mp.games.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => handlePickGame(g.id)}
+                    className="text-left px-3 py-2.5 rounded-xl bg-[#1a2030] hover:bg-[#243049] border border-slate-700 cursor-pointer"
+                  >
+                    <div className="text-sm font-semibold text-white truncate">{g.title}</div>
+                    <div className="text-[11px] text-slate-400">
+                      {(g.core || 'psx').toUpperCase()}
+                      {g.sizeBytes ? ` · ${(g.sizeBytes / 1048576).toFixed(0)} MB` : ''}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

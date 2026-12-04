@@ -55,6 +55,7 @@ export class EmulatorManager {
     /** @type {CanvasRenderingContext2D | null} */
     this.ctx = this.canvas.getContext('2d');
     this.romBootTimer = 0;
+    this.lastHostGameId = null;
   }
 
   /**
@@ -141,12 +142,14 @@ export class EmulatorManager {
    *   dt: number,
    *   isOn: boolean,
    *   billingSeconds: number,
-   *   stationName: string,
-   *   romUrl?: string,
-   *   gameTitle?: string,
-   *   isHost: boolean,
-   *   isUnattendedOn: boolean,
-   *   p1Pad: GamepadState,
+    *   stationName: string,
+    *   gameId?: string,
+    *   romUrl?: string,
+    *   gameTitle?: string,
+    *   isHost: boolean,
+    *   isUnattendedOn: boolean,
+    *   awaitingSelection?: boolean,
+    *   p1Pad: GamepadState,
    *   p2Pad: GamepadState | null,
    *   hasP2Human: boolean,
    *   remoteState: CrtSerializableState | undefined,
@@ -170,20 +173,37 @@ export class EmulatorManager {
       remoteState,
       onScore,
       onBroadcastState,
+      awaitingSelection = false,
     } = params;
 
-    // Auto-boot PS1Machine when Player 1 sits on this TV station
-    if (isOn && isHost && !this.wasHost) {
+    // Track host transitions. When a player newly sits (or the game changes while
+    // seated), we STOP the emulator so the player is returned to the game menu
+    // instead of a game auto-launching. A game only boots after it is chosen.
+    const gameChanged = isHost && this.lastHostGameId != null && this.lastHostGameId !== params.gameId;
+    if (isOn && isHost && (!this.wasHost || gameChanged)) {
       this.wasHost = true;
-      if (!this.loadedRom) {
-        this.ps1Machine.boot(romUrl || this.ps1Machine.romUrl, gameTitle || this.ps1Machine.gameTitle);
-      }
+      if (this.ps1Machine.isBooted) this.ps1Machine.shutdown();
+      this.ejectRom();
     } else if (!isHost && this.wasHost) {
       this.wasHost = false;
     }
+    this.lastHostGameId = isHost ? params.gameId : null;
 
     if (!isOn && this.ps1Machine.isBooted) {
       this.ps1Machine.shutdown();
+    }
+
+    // While the player is choosing, show the menu and do NOT boot or run the sim.
+    if (isOn && isHost && awaitingSelection && this.ctx) {
+      if (this.ps1Machine.isBooted) this.ps1Machine.shutdown();
+      this.renderSelectMenu(stationName, billingSeconds);
+      this.texture.needsUpdate = true;
+      return;
+    }
+
+    // Selection confirmed -> boot the chosen cartridge (once).
+    if (isOn && isHost && !this.ps1Machine.isBooted && !this.loadedRom) {
+      this.ps1Machine.boot(romUrl || this.ps1Machine.romUrl, gameTitle || this.ps1Machine.gameTitle);
     }
 
     // Dispatch EmulatorJS default keyboard events for Player 1 and Player 2 when Host is active
@@ -259,6 +279,50 @@ export class EmulatorManager {
 
     this.crt.render(isOn, billingSeconds, stationName);
     this.texture.needsUpdate = true;
+  }
+
+  /**
+   * Renders the in-TV "select a game" menu backdrop while the player chooses.
+   * @param {string} stationName
+   * @param {number} billingSeconds
+   */
+  renderSelectMenu(stationName, billingSeconds) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+
+    ctx.fillStyle = '#0b0f18';
+    ctx.fillRect(0, 0, w, h);
+
+    // Header band
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 0, w, h * 0.16);
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PILIH GAME', w / 2, h * 0.11);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px monospace';
+    ctx.fillText(`${stationName} · Pilih dari menu lalu main`, w / 2, h * 0.11 + 20);
+
+    // Prompt box
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(w * 0.12, h * 0.4, w * 0.76, h * 0.18);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText('Ketuk game di daftar untuk memuat emulator', w / 2, h * 0.51);
+
+    const mins = String(Math.floor(billingSeconds / 60)).padStart(2, '0');
+    const secs = String(billingSeconds % 60).padStart(2, '0');
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(`${mins}:${secs}`, w - 16, 24);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
   }
 
   /**

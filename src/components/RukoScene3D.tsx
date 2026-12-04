@@ -257,10 +257,13 @@ export function RukoScene3D({
           isOn: st.isOn,
           billingSeconds: st.billingSeconds,
           stationName: st.name,
+          gameId: st.gameId,
           romUrl: st.romUrl,
           gameTitle: st.gameTitle,
           isHost: isLocalP1Host,
           isUnattendedOn,
+          awaitingSelection:
+            curMp.selectionRef.current.stationId === st.id && curMp.selectionRef.current.awaiting,
           p1Pad: p1Input,
           p2Pad: hasP2Human ? curMp.p2RemoteGamepadRef.current : null,
           hasP2Human,
