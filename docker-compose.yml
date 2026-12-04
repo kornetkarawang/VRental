@@ -4,7 +4,7 @@
 # Image diambil dari Docker Hub. Untuk build lokal, jalankan: docker compose build
 services:
   rentalps:
-    image: devlover0594/rentalps-virtual:latest
+    image: devlover0594/vrental:latest
     # build: .            # uncomment untuk build lokal dari Dockerfile
     container_name: rentalps-virtual
     restart: unless-stopped

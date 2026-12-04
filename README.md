@@ -344,7 +344,7 @@ Repo sudah berisi `Dockerfile`, `docker-compose.yml`, dan workflow GitHub Action
 ### Cara kerja
 - **GitHub Actions** (push ke `main`): job `test` (typecheck + unit test) → job `docker`
   build image multi-stage lalu **push ke Docker Hub** sebagai
-  `devlover0594/rentalps-virtual:latest` (+ tag sha).
+  `devlover0594/vrental:latest` (+ tag sha).
   - Wajib set secrets repo: **`DOCKERHUB_USERNAME`** (`devlover0594`) dan
     **`DOCKERHUB_PASSWORD`** (access token Docker Hub).
 - **Dockerfile multi-stage**: stage *build* memakai Node 22 untuk `npm run build` → `dist/`;
