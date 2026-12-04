@@ -506,7 +506,7 @@ export default function App() {
 
           {/* Portrait Mobile Landscape Recommendation Banner (positioned cleanly above center gamepad) */}
           {activeStation && !rotateBannerDismissed && (
-            <div className="portrait-rotate-banner fixed bottom-[292px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[90vw] max-w-xs justify-between items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-950/95 border border-amber-500/60 text-[11px] text-amber-100 shadow-lg">
+            <div className="portrait-rotate-banner fixed bottom-[210px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[90vw] max-w-xs justify-between items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-950/95 border border-amber-500/60 text-[11px] text-amber-100 shadow-lg">
               <div className="flex items-center gap-2">
                 <RotateCw className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>Putar HP ke Landscape agar gamepad lebih lega</span>

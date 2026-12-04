@@ -220,10 +220,61 @@
   background: #991b1b;
 }
 
-/* Mobile Compact Responsive Ergonomics */
-@media (max-width: 767px) {
+/* ==========================================================================
+   Responsive gamepad layout — orientation aware (phones & tablets)
+   - Landscape: D-pad LEFT, face buttons RIGHT, TV centered (side gutters).
+   - Portrait:  ALL controls docked to the BOTTOM, TV fills the top.
+   ========================================================================== */
+
+/* Landscape phones & desktop: controls on the left & right sides */
+@media (orientation: landscape) {
   .ps-virtual-controller {
-    padding: 150px 8px 10px;
+    justify-content: space-between;
+    padding: 66px 18px max(14px, env(safe-area-inset-bottom));
+  }
+
+  .ps-top-row {
+    justify-content: space-between;
+  }
+
+  .ps-bottom-row {
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .ps-center-bar {
+    position: static;
+    left: auto;
+    bottom: auto;
+    transform: none;
+  }
+}
+
+/* Portrait phones: joystick & buttons sit below the TV view */
+@media (orientation: portrait) {
+  .ps-virtual-controller {
+    justify-content: flex-end;
+    padding: 118px 10px max(14px, env(safe-area-inset-bottom));
+  }
+
+  .ps-top-row {
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .ps-bottom-row {
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  .ps-center-bar {
+    position: static;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    gap: 6px;
   }
 
   .ps-cluster {
@@ -236,32 +287,23 @@
   }
 
   .ps-cross-grid {
-    grid-template-columns: repeat(3, 38px);
-    grid-template-rows: repeat(3, 38px);
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 40px);
     gap: 4px;
   }
 
   .ps-dpad,
   .ps-dpad-center,
   .ps-face {
-    width: 38px;
-    height: 38px;
-  }
-
-  .ps-center-bar {
-    position: fixed;
-    left: 50%;
-    bottom: 160px;
-    transform: translateX(-50%);
-    padding: 6px 8px;
-    gap: 6px;
-    max-width: 92vw;
+    width: 40px;
+    height: 40px;
   }
 }
 
-@media (max-height: 500px) {
+/* Extra-compact controls for very short viewports (orientation rules still apply) */
+@media (max-height: 460px) {
   .ps-virtual-controller {
-    padding: 72px 12px 8px;
+    padding: 60px 12px max(8px, env(safe-area-inset-bottom));
   }
 
   .ps-cluster {
@@ -275,24 +317,27 @@
 
   .ps-cross-grid {
     grid-template-columns: repeat(3, 36px);
-    grid-template-rows: repeat(3, 36px);
+    grid-template-rows: repeat(3, 44px);
     gap: 3px;
   }
 
+  .ps-dpad-center {
+    height: 44px;
+  }
+
   .ps-dpad,
-  .ps-dpad-center,
   .ps-face {
     width: 36px;
-    height: 36px;
+    height: 44px;
   }
 }
 
-/* Landscape orientation helper notice for small portrait phones */
+/* Rotate hint only makes sense in portrait on narrow phones */
 .portrait-rotate-banner {
   display: none;
 }
 
-@media (max-width: 640px) and (orientation: portrait) {
+@media (max-width: 520px) and (orientation: portrait) {
   .portrait-rotate-banner {
     display: flex;
   }

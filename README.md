@@ -363,17 +363,43 @@ mkdir -p /var/www/rentalps-virtual/rentalps-assets/{roms,bios,emulatorjs}
 ```
 
 ### 2. Jalankan via aaPanel → Docker → Compose (编排)
-Salin `docker-compose.yml` ke server (atau tempel isinya di UI Compose), sesuaikan
-`CLIENT_ORIGIN` (dan `TURN_*` bila dipakai), lalu deploy. Compose me-mount
-`./rentalps-assets:/data/assets` dan memetakan port `3001:3001`.
 
-Baris perintah (setara, via SSH):
+**Cara A — lewat UI aaPanel (disarankan):**
+1. **Docker → Compose → Add Compose** (Tambah).
+2. **Name**: `rentalps-virtual`. **Path**: `/opt/aaPanel_docker/compose/rentalps` (atau bebas).
+3. Tempel isi `docker-compose.yml` ke editor YAML. Ubah:
+   - `image:` → `devlover0594/vrental:latest`
+   - `CLIENT_ORIGIN:` → domain publik Anda (mis. `https://rentalps.domain_anda.com`)
+   - (opsional) isi `TURN_*` bila coturn sudah dipasang.
+4. **Save**, lalu klik **Deploy / Up**. Container jalan di port `3001`.
+5. Buka tab **Containers** → pastikan status **running** & healthcheck hijau.
+
+> Catatan: folder `./rentalps-assets` pada compose bersifat **relatif ke path compose** tsb.
+> Bila ingin lokasi tetap, ganti ke path absolut, mis. `/var/www/rentalps-virtual/rentalps-assets:/data/assets`.
+
+**Cara B — lewat SSH (setara UI):**
 ```bash
-cd /var/www/rentalps-virtual
+mkdir -p /opt/aaPanel_docker/compose/rentalps/rentalps-assets
+cd /opt/aaPanel_docker/compose/rentalps
+# simpan docker-compose.yml di sini, lalu:
 docker compose pull
 docker compose up -d
 docker compose logs -f rentalps
 curl http://127.0.0.1:3001/api/health
+```
+
+**Skrip update cepat** (setelah Actions menerbitkan image baru) — simpan sebagai `deploy.sh`:
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd /opt/aaPanel_docker/compose/rentalps
+docker compose pull rentalps          # tarik image devlover0594/vrental:latest terbaru
+docker compose up -d rentalps         # recreate container, volume aset tetap utuh
+docker image prune -f                 # bersihkan layer lama
+curl -fsS http://127.0.0.1:3001/api/health && echo
+```
+```bash
+chmod +x deploy.sh && ./deploy.sh
 ```
 
 ### 3. Reverse proxy Nginx (aaPanel)

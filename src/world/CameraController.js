@@ -39,16 +39,28 @@ export class CameraController {
       if (st) {
         const fX = Math.sin(st.rotationY);
         const fZ = Math.cos(st.rotationY);
-        // Aspect-aware distance so CRT screen fits cleanly on both desktop & portrait mobile
-        const camDist = this.camera.aspect < 1 ? Math.min(2.95, 1.35 / this.camera.aspect) : 1.36;
-        const camHeight = this.camera.aspect < 1 ? 1.30 : 1.38;
+        const aspect = this.camera.aspect;
+
+        // Orientation-aware framing so the CRT game view is as large as possible
+        // on phones while keeping the whole screen visible (no cropped HUD).
+        let camDist;
+        let camHeight;
+        let lookY;
+        if (aspect < 1) {
+          // Portrait: pull in so the screen fills the width; controls dock to the bottom.
+          camDist = Math.min(2.0, Math.max(1.12, 1.04 / aspect));
+          camHeight = 1.3;
+          lookY = 1.06;
+        } else {
+          // Landscape / desktop: frame the screen tall & centered, leaving side gutters
+          // for the left (D-pad) and right (face) gamepad clusters.
+          camDist = Math.max(0.92, 1.5 / aspect);
+          camHeight = 1.34;
+          lookY = 1.12;
+        }
 
         _camGoal.set(st.position.x + fX * camDist, camHeight, st.position.z + fZ * camDist);
-        _lookGoal.set(
-          st.position.x + fX * 0.2,
-          this.camera.aspect < 1 ? 1.02 : 1.08,
-          st.position.z + fZ * 0.2,
-        );
+        _lookGoal.set(st.position.x + fX * 0.2, lookY, st.position.z + fZ * 0.2);
 
         this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 9.0, dt);
         this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camGoal.y, 9.0, dt);
