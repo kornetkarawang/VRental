@@ -4,7 +4,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { isUploadEnabled, sanitizeRomFilename, streamToFile, verifyAdminToken, verifyPasswordHash } from './admin.js';
+import { isUploadEnabled, sanitizeRomFilename, streamToFile, verifyAdminToken, verifyPasswordHash, isAllowedBiosName, BIOS_FILENAME } from './admin.js';
+
+test('isAllowedBiosName accepts BIOS dumps and rejects other types', () => {
+  assert.equal(BIOS_FILENAME, 'scph5501.bin');
+  assert.equal(isAllowedBiosName('SCPH-5501.BIN'), true);
+  assert.equal(isAllowedBiosName('deep/dir/scph5500.bin'), true); // basename only
+  assert.equal(isAllowedBiosName('bios.rom'), true);
+  assert.equal(isAllowedBiosName('notes.txt'), false);
+  assert.equal(isAllowedBiosName('game.chd'), false);
+  assert.equal(isAllowedBiosName('noext'), false);
+});
 
 test('sanitizeRomFilename accepts real ROM names and blocks traversal/unknown types', () => {
   assert.equal(sanitizeRomFilename('Tekken 3 (USA).chd'), 'Tekken 3 (USA).chd');

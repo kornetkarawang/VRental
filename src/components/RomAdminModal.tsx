@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Lock, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Cpu, Lock, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import type { GameCatalogItem } from '../game/types';
 
 interface RomAdminModalProps {
@@ -10,20 +10,37 @@ interface RomAdminModalProps {
 
 const TOKEN_KEY = 'rentalps_admin_password';
 
+interface AdminConfig {
+  uploadEnabled: boolean;
+  maxRomMb: number;
+  maxBiosMb?: number;
+  biosExists?: boolean;
+}
+
+interface BiosInfo {
+  exists: boolean;
+  sizeBytes?: number;
+  lastModifiedMs?: number;
+}
+
 function formatSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return '—';
   const mb = bytes / (1024 * 1024);
   if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
+  if (mb < 0.1) return `${Math.round(bytes / 1024)} KB`;
   return `${mb.toFixed(1)} MB`;
 }
 
 export function RomAdminModal({ open, onClose, onCatalogChanged }: RomAdminModalProps) {
   const [token, setToken] = useState('');
-  const [config, setConfig] = useState<{ uploadEnabled: boolean; maxRomMb: number } | null>(null);
+  const [config, setConfig] = useState<AdminConfig | null>(null);
   const [roms, setRoms] = useState<GameCatalogItem[]>([]);
   const [upload, setUpload] = useState<{ name: string; pct: number } | null>(null);
+  const [bios, setBios] = useState<BiosInfo | null>(null);
+  const [biosUpload, setBiosUpload] = useState<{ name: string; pct: number } | null>(null);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const biosFileRef = useRef<HTMLInputElement | null>(null);
 
   const loadList = useCallback(async (tk: string) => {
     const res = await fetch('/api/games');
@@ -33,6 +50,16 @@ export function RomAdminModal({ open, onClose, onCatalogChanged }: RomAdminModal
     void tk;
   }, []);
 
+  const loadBios = useCallback(async (tk: string) => {
+    if (!tk) return;
+    try {
+      const res = await fetch('/api/admin/bios', { headers: { 'X-Admin-Token': tk } });
+      if (res.ok) setBios((await res.json()) as BiosInfo);
+    } catch {
+      /* keep whatever config reported */
+    }
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const saved = localStorage.getItem(TOKEN_KEY) || '';
@@ -40,14 +67,16 @@ export function RomAdminModal({ open, onClose, onCatalogChanged }: RomAdminModal
     setMsg(null);
     (async () => {
       try {
-        const cfg = await (await fetch('/api/admin/config')).json();
+        const cfg = (await (await fetch('/api/admin/config')).json()) as AdminConfig;
         setConfig(cfg);
+        setBios({ exists: Boolean(cfg.biosExists) });
         await loadList(saved);
+        await loadBios(saved);
       } catch {
-        setConfig({ uploadEnabled: false, maxRomMb: 0 });
+        setConfig({ uploadEnabled: false, maxRomMb: 0, maxBiosMb: 0, biosExists: false });
       }
     })();
-  }, [open, loadList]);
+  }, [open, loadList, loadBios]);
 
   const persistToken = (value: string) => {
     setToken(value);
@@ -123,6 +152,76 @@ export function RomAdminModal({ open, onClose, onCatalogChanged }: RomAdminModal
       } else {
         const err = await res.json().catch(() => ({}));
         setMsg({ kind: 'err', text: `Hapus gagal: ${err.error || res.status}` });
+      }
+    } catch {
+      setMsg({ kind: 'err', text: 'Gagal menghubungi server.' });
+    }
+  };
+
+  const handleBiosUpload = (file: File) => {
+    if (!token) {
+      setMsg({ kind: 'err', text: 'Masukkan password admin terlebih dahulu.' });
+      return;
+    }
+    setMsg(null);
+    setBiosUpload({ name: file.name, pct: 0 });
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/bios');
+    xhr.setRequestHeader('X-Admin-Token', token);
+    xhr.setRequestHeader('X-Rom-Name', encodeURIComponent(file.name));
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) setBiosUpload({ name: file.name, pct: Math.round((e.loaded / e.total) * 100) });
+    };
+    xhr.onload = () => {
+      setBiosUpload(null);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        let size = file.size;
+        try {
+          size = JSON.parse(xhr.responseText).sizeBytes ?? file.size;
+        } catch {
+          /* ignore */
+        }
+        setBios({ exists: true, sizeBytes: size, lastModifiedMs: Date.now() });
+        setConfig((c) => (c ? { ...c, biosExists: true } : c));
+        setMsg({ kind: 'ok', text: 'BIOS tersimpan sebagai scph5501.bin. Pemain perlu "Ganti Game" atau reload agar BIOS dipakai.' });
+      } else {
+        let detail = '';
+        try {
+          detail = JSON.parse(xhr.responseText).error || '';
+        } catch {
+          /* ignore */
+        }
+        setMsg({ kind: 'err', text: `Upload BIOS gagal (${xhr.status}). ${detail}` });
+      }
+    };
+    xhr.onerror = () => {
+      setBiosUpload(null);
+      setMsg({ kind: 'err', text: 'Koneksi upload BIOS gagal.' });
+    };
+    xhr.send(file);
+  };
+
+  const handleBiosDelete = async () => {
+    if (!token) {
+      setMsg({ kind: 'err', text: 'Masukkan password admin terlebih dahulu.' });
+      return;
+    }
+    if (!window.confirm('Hapus BIOS (scph5501.bin) dari server? Game PS1 tidak akan bisa boot tanpa BIOS.')) return;
+    try {
+      const res = await fetch('/api/admin/bios', {
+        method: 'DELETE',
+        headers: { 'X-Admin-Token': token },
+      });
+      if (res.ok) {
+        setBios({ exists: false });
+        setConfig((c) => (c ? { ...c, biosExists: false } : c));
+        setMsg({ kind: 'ok', text: 'BIOS dihapus dari server.' });
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setMsg({ kind: 'err', text: `Hapus BIOS gagal: ${err.error || res.status}` });
       }
     } catch {
       setMsg({ kind: 'err', text: 'Gagal menghubungi server.' });
@@ -216,6 +315,76 @@ export function RomAdminModal({ open, onClose, onCatalogChanged }: RomAdminModal
                   <Upload className="w-4 h-4" /> Unggah ROM
                 </button>
               </>
+            )}
+          </div>
+
+          {/* BIOS */}
+          <div className="rounded-xl border border-slate-700 bg-[#0f131d]/40 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-sky-400" />
+                <div>
+                  <div className="text-sm font-semibold text-white">BIOS PS1 (scph5501.bin)</div>
+                  <div className="text-[11px] text-slate-400">
+                    {bios?.exists
+                      ? `Terpasang · ${formatSize(bios.sizeBytes)}${bios.lastModifiedMs ? ` · ${new Date(bios.lastModifiedMs).toLocaleString()}` : ''}`
+                      : 'Belum ada BIOS — game PS1 tidak bisa boot'}
+                  </div>
+                </div>
+              </div>
+              <span
+                className={`text-[11px] font-medium px-2 py-1 rounded-full shrink-0 ${
+                  bios?.exists
+                    ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-700/50'
+                    : 'bg-amber-950/50 text-amber-300 border border-amber-700/50'
+                }`}
+              >
+                {bios?.exists ? 'OK' : 'Belum ada'}
+              </span>
+            </div>
+
+            <input
+              ref={biosFileRef}
+              type="file"
+              accept=".bin,.rom,.dat,.md,.img,.exe,.scph"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleBiosUpload(f);
+                e.target.value = '';
+              }}
+            />
+            {biosUpload ? (
+              <div className="space-y-2">
+                <div className="text-xs text-white truncate">{biosUpload.name}</div>
+                <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-full bg-sky-500 transition-[width] duration-150" style={{ width: `${biosUpload.pct}%` }} />
+                </div>
+                <div className="text-[11px] text-slate-400 tabular-nums">{biosUpload.pct}%</div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(biosUpload)}
+                  onClick={() => biosFileRef.current?.click()}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  <Upload className="w-3.5 h-3.5" /> {bios?.exists ? 'Ganti BIOS' : 'Unggah BIOS'}
+                </button>
+                {bios?.exists && (
+                  <button
+                    type="button"
+                    onClick={handleBiosDelete}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs font-medium border border-slate-700 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Hapus
+                  </button>
+                )}
+                {config?.maxBiosMb ? (
+                  <span className="text-[11px] text-slate-500 ml-auto">maks {config.maxBiosMb} MB</span>
+                ) : null}
+              </div>
             )}
           </div>
 

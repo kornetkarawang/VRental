@@ -137,11 +137,17 @@ cp /path/to/Crash\ Team\ Racing\ \(USA\).chd public/roms/ctr.chd
   `PS1Machine` dengan ROM & core terpilih, dan P1 benar-benar memainkan game asli di browser-nya
   (P2/penonton menerima stream layar via WebRTC).
 
-### 5. Upload & kelola ROM dari UI (Admin)
+### 5. Upload & kelola ROM + BIOS dari UI (Admin)
 
 Selain menaruh file manual, Anda bisa **mengunggah ROM langsung dari web** lewat panel
 **“Upload ROM” / “Kelola ROM (Admin)”** (tombol di layar judul & menu jeda). File ditulis ke
 `ASSETS_DIR/roms/` dan **langsung muncul di dropdown semua pemain** (broadcast `games:updated`).
+
+Panel juga punya bagian **BIOS PS1**: unggah file BIOS (`.bin`/`.rom`/`.dat`/`.md`/`.img`) dan server
+menyimpannya sebagai **`ASSETS_DIR/bios/scph5501.bin`** (file yang dipakai emulator). Ada **indikator
+status** (terpasang/ukuran/tanggal), tombol **Ganti BIOS**, dan **Hapus**. Batas ukuran BIOS diatur
+`MAX_BIOS_MB` (default 32 MB). Setelah upload BIOS, pemain cukup menekan **Ganti Game** atau me-*reload*
+agar `/api/ps1-assets` mendeteksi BIOS dan game PS1 asli bisa boot.
 
 Panel dilindungi **password** yang disimpan **sebagai hash scrypt** (bukan plaintext) di
 `server/admin.js` pada konstanta `ADMIN_PASSWORD_HASH`. Verifikasi terjadi di server — password
@@ -155,7 +161,8 @@ pm2 restart rentalps-virtual
 ```
 
 Cara pakai: klik **Upload ROM** → masukkan password → pilih file `.chd/.bin/.iso/...` → tunggu
-progress. Panel juga menampilkan daftar ROM + tombol hapus.
+progress. Panel juga menampilkan daftar ROM + tombol hapus. Untuk BIOS, gunakan bagian **BIOS PS1**
+di panel yang sama.
 
 > **Keamanan:** gunakan **HTTPS** (password dikirim di header). Simpan password rahasia; siapa pun
 > yang tahu password bisa menambah/menghapus ROM. Nama file disanitasi (anti path-traversal) dan
@@ -400,9 +407,10 @@ node scripts/seed-assets.mjs \
 ```
 (EmulatorJS tidak perlu di-seed — sudah di image. Skrip otomatis menamai BIOS jadi `scph5501.bin`.)
 
-**Opsi C — upload lewat UI (tanuh sentuh file server):**
-Deploy dulu (tanpa ROM pun jalan), lalu buka **Upload ROM** → masukkan password admin → unggah ROM.
-ROM langsung muncul di dropdown semua pemain. (BIOS tetap perlu 1× lewat Opsi A/B.)
+**Opsi C — upload lewat UI (tanpa sentuh file server):**
+Deploy dulu (tanpa ROM pun jalan), lalu buka **Kelola ROM (Admin)** → masukkan password admin →
+unggah ROM (muncul otomatis di dropdown) **dan/atau BIOS** (tersimpan sebagai `bios/scph5501.bin`).
+Dengan ini Anda bisa mengisi **BIOS + ROM sepenuhnya dari browser** — tanpa SSH/File Manager.
 
 > **Keamanan/legal:** BIOS & ROM adalah konten berhak-cipta milik Anda sendiri — **tidak pernah**
 > di-commit ke repo atau di-bake ke image publik. Karena itu CI image hanya berisi EmulatorJS.

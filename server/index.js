@@ -23,7 +23,7 @@ import {
 } from './state.js';
 import { scanRomCatalog } from './roms.js';
 import { buildIceServers } from './turn.js';
-import { isUploadEnabled, streamToFile, sanitizeRomFilename, verifyAdminToken } from './admin.js';
+import { isUploadEnabled, streamToFile, sanitizeRomFilename, verifyAdminToken, BIOS_FILENAME, isAllowedBiosName } from './admin.js';
 
 /**
  * Attaches Express API routes, Socket.io multiplayer handlers,
@@ -41,6 +41,7 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
     ? path.resolve(process.env.ASSETS_DIR)
     : path.join(projectRoot, 'public');
   const romsDir = path.join(assetsRoot, 'roms');
+  const biosDir = path.join(assetsRoot, 'bios');
   // EmulatorJS may be baked into the image (EMULATORJS_DIR) or live under ASSETS_DIR.
   const emulatorjsRoot = process.env.EMULATORJS_DIR
     ? path.resolve(process.env.EMULATORJS_DIR)
@@ -49,7 +50,7 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
   // Serve runtime assets directly (Range requests supported for large ROM files).
   const staticOpts = { index: false, fallthrough: true, maxAge: '1h' };
   app.use('/roms', express.static(romsDir, staticOpts));
-  app.use('/bios', express.static(path.join(assetsRoot, 'bios'), staticOpts));
+  app.use('/bios', express.static(biosDir, staticOpts));
   app.use('/emulatorjs', express.static(emulatorjsRoot, staticOpts));
 
   /** Rescan the ROMs folder and refresh the authoritative game catalog. */
@@ -100,6 +101,8 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
     res.json({
       uploadEnabled: isUploadEnabled(process.env),
       maxRomMb: Number(process.env.MAX_ROM_MB || 4096),
+      maxBiosMb: Number(process.env.MAX_BIOS_MB || 32),
+      biosExists: fs.existsSync(path.join(biosDir, BIOS_FILENAME)),
     });
   });
 
@@ -160,6 +163,53 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
     const games = refreshCatalog();
     io.emit('games:updated', { games });
     res.json({ ok: true, totalGames: games.length });
+  });
+
+  // ---- Admin BIOS management (writes ASSETS_DIR/bios/scph5501.bin) ----
+  // BIOS status detail (authenticated).
+  app.get('/api/admin/bios', (_req, res) => {
+    const target = path.join(biosDir, BIOS_FILENAME);
+    if (!fs.existsSync(target)) return res.json({ exists: false });
+    const st = fs.statSync(target);
+    res.json({ exists: true, name: BIOS_FILENAME, sizeBytes: st.size, lastModifiedMs: st.mtimeMs });
+  });
+
+  // Upload a BIOS file (raw body). Always stored as the canonical scph5501.bin.
+  app.post('/api/admin/bios', async (req, res) => {
+    const rawName = req.get('x-rom-name') || req.query.name || BIOS_FILENAME;
+    let decoded = String(rawName);
+    try {
+      decoded = decodeURIComponent(decoded);
+    } catch {
+      /* keep raw if malformed */
+    }
+    if (!isAllowedBiosName(decoded)) {
+      return res.status(400).json({ error: 'Ekstensi BIOS tidak didukung (pakai .bin/.rom/.dat/.md/.img)' });
+    }
+    const maxBytes = Math.max(1, Number(process.env.MAX_BIOS_MB || 32)) * 1024 * 1024;
+    const dest = path.join(biosDir, BIOS_FILENAME);
+    try {
+      fs.mkdirSync(biosDir, { recursive: true });
+      const bytes = await streamToFile(req, dest, maxBytes);
+      res.json({ ok: true, name: BIOS_FILENAME, sizeBytes: bytes });
+    } catch (err) {
+      if (err && /** @type {{ code?: string }} */ (err).code === 'PAYLOAD_TOO_LARGE') {
+        return res.status(413).json({ error: `File BIOS melebihi batas ${process.env.MAX_BIOS_MB || 32} MB` });
+      }
+      res.status(500).json({ error: 'Upload BIOS gagal' });
+    }
+  });
+
+  // Delete the installed BIOS.
+  app.delete('/api/admin/bios', (_req, res) => {
+    const target = path.join(biosDir, BIOS_FILENAME);
+    if (!fs.existsSync(target)) return res.status(404).json({ error: 'BIOS tidak ditemukan' });
+    try {
+      fs.unlinkSync(target);
+    } catch {
+      return res.status(500).json({ error: 'Gagal menghapus BIOS' });
+    }
+    res.json({ ok: true });
   });
 
   // Safe check for VPS-hosted PS1 BIOS, CHD cartridges, and self-hosted EmulatorJS files (prevents client 404 noise)

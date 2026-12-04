@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **BIOS upload from the admin panel** — alongside ROM management, the admin modal now has a **BIOS PS1**
+  section: upload a BIOS file (`.bin/.rom/.dat/.md/.img`) and the server stores it as the canonical
+  `ASSETS_DIR/bios/scph5501.bin` the emulator loads. Includes a status badge (installed / size / date),
+  a **Ganti BIOS** (replace) button and **Hapus** (delete). New authenticated routes `GET/POST/DELETE
+  /api/admin/bios`; `/api/admin/config` now reports `biosExists` + `maxBiosMb` (env `MAX_BIOS_MB`,
+  default 32). This lets BIOS + ROM be fully provided from the browser without SSH/File Manager.
+
 - **Expanded ruko + 8 TV stations** — the store floor is enlarged (interior now ~14×13 m, walls/floor
   scaled to match) and doubled to **8 TVs (4 per side wall)** arranged in rows facing a wider central
   aisle. Station layout is now generated from `SIDE_X` / `ROWS_Z` constants (`server/state.js`), so

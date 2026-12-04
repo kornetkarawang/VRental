@@ -101,6 +101,27 @@ export function sanitizeRomFilename(raw) {
 }
 
 /**
+ * The PS1 BIOS file the emulator loads (`/bios/scph5501.bin`). Admin BIOS uploads
+ * are always written to this exact filename so the running game picks it up.
+ */
+export const BIOS_FILENAME = 'scph5501.bin';
+
+// Recognized BIOS/firmware extensions (lowercase, no dot). PS1 dumps are .bin;
+// a few other extensions are tolerated for padded/alternate dumps.
+const BIOS_EXTENSIONS = new Set(['bin', 'rom', 'dat', 'md', 'img', 'exe', 'scph']);
+
+/**
+ * Checks whether a user-supplied file looks like a BIOS (valid extension).
+ * The stored filename is fixed to BIOS_FILENAME, so this is only a sanity gate.
+ * @param {string} raw
+ * @returns {boolean}
+ */
+export function isAllowedBiosName(raw) {
+  const ext = path.extname(path.basename(String(raw || ''))).slice(1).toLowerCase();
+  return BIOS_EXTENSIONS.has(ext);
+}
+
+/**
  * Streams a request body to a file, aborting (and deleting) if it exceeds
  * maxBytes. Manual write loop so we can enforce the cap without buffering the
  * whole upload in memory and without double-consuming the stream.
