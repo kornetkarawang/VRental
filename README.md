@@ -346,7 +346,7 @@ Repo sudah berisi `Dockerfile`, `docker-compose.yml`, dan workflow GitHub Action
   build image multi-stage lalu **push ke Docker Hub** sebagai
   `devlover0594/vrental:latest` (+ tag sha).
   - Wajib set secrets repo: **`DOCKERHUB_USERNAME`** (`devlover0594`) dan
-    **`TOKEN`** = **Docker Hub access token** (bukan GitHub PAT). Buat di
+    **`DOCKERHUB_TOKEN`** = **Docker Hub access token** (bukan GitHub PAT). Buat di
     hub.docker.com → Account Settings → Security → **New Access Token** (scope Read & Write).
 - **Dockerfile multi-stage**: stage *build* memakai Node 22 untuk `npm run build` → `dist/`;
   stage *runtime* hanya berisi `server/`, `dist/`, dan dependency runtime (express + socket.io).
