@@ -22,6 +22,7 @@ import {
 } from './state.js';
 import { scanRomCatalog } from './roms.js';
 import { buildIceServers } from './turn.js';
+import { isUploadEnabled, streamToFile, sanitizeRomFilename, verifyAdminToken } from './admin.js';
 
 /**
  * Attaches Express API routes, Socket.io multiplayer handlers,
@@ -86,6 +87,74 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
   // HMAC credentials when TURN_HOST + TURN_SECRET are configured.
   app.get('/api/webrtc-config', (_req, res) => {
     res.json(buildIceServers(process.env));
+  });
+
+  // ---- Admin ROM management (token-protected, writes to ASSETS_DIR/roms) ----
+  // Public capability probe so the UI can show the right message.
+  app.get('/api/admin/config', (_req, res) => {
+    res.json({
+      uploadEnabled: isUploadEnabled(process.env),
+      maxRomMb: Number(process.env.MAX_ROM_MB || 4096),
+    });
+  });
+
+  // All other /api/admin/* routes require a valid ADMIN_TOKEN.
+  app.use('/api/admin', (req, res, next) => {
+    if (!isUploadEnabled(process.env)) {
+      return res.status(503).json({ error: 'Upload dinonaktifkan: set ADMIN_TOKEN di server' });
+    }
+    if (!verifyAdminToken(req, process.env)) {
+      return res.status(401).json({ error: 'Token admin tidak valid' });
+    }
+    next();
+  });
+
+  // Raw-body upload (client sends the file as the request body with an
+  // X-Rom-Name header). Streams to disk with a size cap; no multipart parsing.
+  app.post('/api/admin/roms', async (req, res) => {
+    // X-Rom-Name is sent URL-encoded by the client (headers can't carry spaces
+    // or non-ASCII); query.name arrives raw. Decode defensively.
+    const rawName = req.get('x-rom-name') || req.query.name || '';
+    let decoded = String(rawName);
+    try {
+      decoded = decodeURIComponent(decoded);
+    } catch {
+      /* keep raw if malformed */
+    }
+    const name = sanitizeRomFilename(decoded);
+    if (!name) {
+      return res.status(400).json({ error: 'Nama file tidak valid atau ekstensi ROM tidak didukung' });
+    }
+    const maxBytes = Math.max(1, Number(process.env.MAX_ROM_MB || 4096)) * 1024 * 1024;
+    const dest = path.join(romsDir, name);
+    try {
+      fs.mkdirSync(romsDir, { recursive: true });
+      const bytes = await streamToFile(req, dest, maxBytes);
+      const games = refreshCatalog();
+      io.emit('games:updated', { games });
+      res.json({ ok: true, name, sizeBytes: bytes, totalGames: games.length });
+    } catch (err) {
+      if (err && /** @type {{ code?: string }} */ (err).code === 'PAYLOAD_TOO_LARGE') {
+        return res.status(413).json({ error: `File melebihi batas ${process.env.MAX_ROM_MB || 4096} MB` });
+      }
+      res.status(500).json({ error: 'Upload gagal' });
+    }
+  });
+
+  // Delete a ROM by filename.
+  app.delete('/api/admin/roms/:name', (req, res) => {
+    const name = sanitizeRomFilename(req.params.name);
+    if (!name) return res.status(400).json({ error: 'Nama file tidak valid' });
+    const target = path.join(romsDir, name);
+    if (!fs.existsSync(target)) return res.status(404).json({ error: 'ROM tidak ditemukan' });
+    try {
+      fs.unlinkSync(target);
+    } catch {
+      return res.status(500).json({ error: 'Gagal menghapus' });
+    }
+    const games = refreshCatalog();
+    io.emit('games:updated', { games });
+    res.json({ ok: true, totalGames: games.length });
   });
 
   // Safe check for VPS-hosted PS1 BIOS, CHD cartridges, and self-hosted EmulatorJS files (prevents client 404 noise)

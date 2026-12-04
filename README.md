@@ -137,6 +137,36 @@ cp /path/to/Crash\ Team\ Racing\ \(USA\).chd public/roms/ctr.chd
   `PS1Machine` dengan ROM & core terpilih, dan P1 benar-benar memainkan game asli di browser-nya
   (P2/penonton menerima stream layar via WebRTC).
 
+### 5. Upload & kelola ROM dari UI (Admin)
+
+Selain menaruh file manual, Anda bisa **mengunggah ROM langsung dari web** lewat panel
+**“Upload ROM” / “Kelola ROM (Admin)”** (tombol di layar judul & menu jeda). File ditulis ke
+`ASSETS_DIR/roms/` dan **langsung muncul di dropdown semua pemain** (broadcast `games:updated`).
+
+Aktifkan dengan menyetel token admin di `.env`, lalu restart:
+```bash
+# .env
+ADMIN_TOKEN=<openssl rand -hex 24>   # wajib agar panel upload terbuka
+MAX_ROM_MB=4096                       # batas ukuran per file
+```
+```bash
+pm2 restart rentalps-virtual
+```
+
+Cara pakai: klik **Upload ROM** → tempel `ADMIN_TOKEN` (tersimpan di browser Anda) → pilih file
+`.chd/.bin/.iso/...` → tunggu progress. Panel juga menampilkan daftar ROM + tombol hapus.
+
+> **Keamanan:** siapa pun yang tahu `ADMIN_TOKEN` bisa menambah/menghapus ROM. Simpan token rahasia;
+> bila belum diset, endpoint upload otomatis nonaktif (503). Nama file disanitasi (anti path-traversal)
+> dan hanya ekstensi ROM yang dikenal yang diterima.
+>
+> **Nginx:** untuk file besar, naikkan `client_max_body_size` (mis. `client_max_body_size 4096m;`) di
+> blok `server`/`location /api/` pada `nginx.conf`.
+>
+> **Docker (nanti):** agar hasil upload **bertahan** setelah container di-rebuild, folder `roms` (dan
+> seluruh `ASSETS_DIR`) wajib di-**mount sebagai volume**, bukan ditulis di dalam layer image. Contoh
+> compose: `volumes: - ./rentalps-assets:/data/assets` dengan `ASSETS_DIR=/data/assets`.
+
 ---
 
 ## Menjalankan di Lokal (Development)

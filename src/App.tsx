@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Monitor, Pause, Play, Plus, Power, RotateCw, Server, Users, Volume2, VolumeX } from 'lucide-react';
+import { Monitor, Pause, Play, Plus, Power, RotateCw, Server, Upload, Users, Volume2, VolumeX } from 'lucide-react';
 import { RukoScene3D } from './components/RukoScene3D';
+import { RomAdminModal } from './components/RomAdminModal';
 import { VirtualControllerOverlay } from './components/VirtualControllerOverlay';
 import { VirtualJoystick } from './components/VirtualJoystick';
 import { VpsDeployModal } from './components/VpsDeployModal';
@@ -25,6 +26,7 @@ export default function App() {
   const [nearestSeat, setNearestSeat] = useState<NearestSeatPrompt | null>(null);
   const [showStationsDrawer, setShowStationsDrawer] = useState(false);
   const [showVpsModal, setShowVpsModal] = useState(false);
+  const [showRomAdmin, setShowRomAdmin] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [rotateBannerDismissed, setRotateBannerDismissed] = useState(false);
 
@@ -144,6 +146,10 @@ export default function App() {
       }
 
       if (e.code === 'Escape') {
+        if (showRomAdmin) {
+          setShowRomAdmin(false);
+          return;
+        }
         if (showVpsModal) {
           setShowVpsModal(false);
           return;
@@ -163,7 +169,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [shellState, handleStart, toggleMute, showVpsModal, mp.selfPlayer, nearestSeat, handleStandUp, handleSitSeat]);
+  }, [shellState, handleStart, toggleMute, showVpsModal, showRomAdmin, mp.selfPlayer, nearestSeat, handleStandUp, handleSitSeat]);
 
   const activeStation = useMemo(() => {
     if (!mp.selfPlayer?.seatedAt) return null;
@@ -254,6 +260,14 @@ export default function App() {
                 >
                   <Server className="w-4 h-4 text-sky-400" />
                   <span>Config VPS</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowRomAdmin(true)}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#1e2436] hover:bg-[#272f46] text-slate-200 font-medium text-sm border border-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Upload className="w-4 h-4 text-amber-400" />
+                  <span>Upload ROM</span>
                 </button>
               </div>
             </div>
@@ -579,6 +593,13 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => setShowRomAdmin(true)}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#1d2333] hover:bg-[#262e42] text-slate-100 font-medium text-sm border border-slate-700 cursor-pointer"
+              >
+                Kelola ROM (Admin)
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   if (mp.selfPlayer?.seatedAt) mp.leaveCurrentSeat();
                   setShellState('title');
@@ -593,6 +614,7 @@ export default function App() {
       )}
 
       <VpsDeployModal open={showVpsModal} onClose={() => setShowVpsModal(false)} />
+      <RomAdminModal open={showRomAdmin} onClose={() => setShowRomAdmin(false)} onCatalogChanged={() => mp.refreshGames()} />
     </div>
   );
 }
