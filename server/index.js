@@ -21,6 +21,7 @@ import {
   updatePlayerTransform,
 } from './state.js';
 import { scanRomCatalog } from './roms.js';
+import { buildIceServers } from './turn.js';
 
 /**
  * Attaches Express API routes, Socket.io multiplayer handlers,
@@ -79,6 +80,12 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
   // Dynamic game catalog scanned live from the ROMs folder.
   app.get('/api/games', (_req, res) => {
     res.json({ games: refreshCatalog() });
+  });
+
+  // ICE servers for WebRTC. STUN always; TURN (coturn) added with short-lived
+  // HMAC credentials when TURN_HOST + TURN_SECRET are configured.
+  app.get('/api/webrtc-config', (_req, res) => {
+    res.json(buildIceServers(process.env));
   });
 
   // Safe check for VPS-hosted PS1 BIOS, CHD cartridges, and self-hosted EmulatorJS files (prevents client 404 noise)

@@ -231,3 +231,74 @@ sudo certbot --nginx -d DOMAIN_ANDA.com -d www.DOMAIN_ANDA.com
 ```
 
 Setelah HTTPS aktif, buka `https://DOMAIN_ANDA.com` dari browser PC maupun HP untuk mulai bermain bersama di ruko RentalPS Virtual.
+
+---
+
+## TURN (coturn) — WebRTC andal di balik NAT / seluler
+
+Secara default aplikasi hanya memakai **STUN**, yang **gagal** pada symmetric NAT, banyak jaringan
+seluler, dan firewall korporat — akibatnya P2/spectator tidak menerima stream layar TV. Menambahkan
+**TURN** (coturn) memberi relay cadangan agar koneksi tetap jalan. Kredensial TURN bersifat
+**ephemeral (HMAC, short-lived)** yang dibuat backend dari `TURN_SECRET` — tidak ada password tetap
+yang dikirim ke browser.
+
+### 1. Install & siapkan coturn di VPS
+```bash
+sudo apt update && sudo apt install -y coturn
+sudo sed -i 's/#TURNSERVER_ENABLED=1/TURNSERVER_ENABLED=1/' /etc/default/coturn
+
+# Generate secret (salin nilai ini ke .env sebagai TURN_SECRET)
+openssl rand -hex 32
+```
+
+### 2. Konfigurasi
+```bash
+sudo cp coturn/turnserver.conf.example /etc/turnserver.conf
+sudo nano /etc/turnserver.conf
+```
+Wajib disesuaikan di `/etc/turnserver.conf`:
+- `external-ip=` / `relay-ip=` → **IP publik VPS** (bila di belakang NAT: `external-ip=PUBLIC/PRIVATE`).
+- `static-auth-secret=` → **sama persis** dengan `TURN_SECRET` di `.env`.
+- `realm=` & `server-name=` → hostname TURN Anda (mis. `turn.domain_anda.com`).
+- `cert=` / `pkey=` → sertifikat Let's Encrypt untuk hostname TURN (untuk `turns:`/TLS).
+
+> Disarankan pakai subdomain khusus (mis. `turn.domain_anda.com`) dengan sertifikat sendiri.
+> Jika ingin TLS/`turns:`, buat dulu DNS A-record `turn.domain_anda.com` → IP VPS, lalu:
+> `sudo certbot certonly --standalone -d turn.domain_anda.com`
+
+### 3. Buka firewall (port TURN + rentang relay UDP)
+```bash
+sudo ufw allow 3478/tcp   # STUN/TURN
+sudo ufw allow 3478/udp   # STUN/TURN
+sudo ufw allow 5349/tcp   # turns (TLS) — opsional, hanya jika pakai cert
+sudo ufw allow 49160:49200/udp   # rentang relay (samakan dgn min-port/max-port)
+```
+
+### 4. Jalankan & uji
+```bash
+sudo systemctl enable --now coturn
+sudo systemctl restart coturn
+sudo systemctl status coturn --no-pager
+```
+
+### 5. Aktifkan di aplikasi
+Tambahkan ke `.env` backend lalu restart PM2:
+```bash
+TURN_HOST=turn.domain_anda.com
+TURN_PORT=3478
+TURN_TLS_PORT=5349          # kosongkan/hapus jika tidak memakai TLS
+TURN_SECRET=<hasil openssl rand -hex 32>   # = static-auth-secret
+TURN_TTL=3600
+```
+```bash
+pm2 restart rentalps-virtual
+curl http://127.0.0.1:3001/api/webrtc-config   # harus menampilkan entri turn: + username/credential
+```
+
+Frontend otomatis mengambil `/api/webrtc-config` saat connect dan me-refresh tiap ~25 menit, jadi
+kredensial ephemeral tidak kedaluwarsa di tengah sesi. Bila `TURN_HOST`/`TURN_SECRET` kosong, aplikasi
+kembali normal ke STUN-only (tanpa error).
+
+> **Catatan bandwidth:** TURN me-relay video, sehingga memakai bandwidth & CPU server. Untuk ruko
+> kecil ini wajar; untuk skala besar pertimbangkan coturn di host terpisah.
+

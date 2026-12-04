@@ -31,7 +31,7 @@ export interface MultiplayerContext {
   refreshGames: () => void;
 }
 
-const RTC_CONFIG: RTCConfiguration = {
+const DEFAULT_ICE: RTCConfiguration = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
 };
 
@@ -47,6 +47,7 @@ export function useMultiplayer(): MultiplayerContext {
   const peerConnsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
   const pendingJoinNameRef = useRef<string | null>(null);
+  const iceConfigRef = useRef<RTCConfiguration>(DEFAULT_ICE);
 
   const [connected, setConnected] = useState(false);
   const [selfId, setSelfId] = useState<string | null>(null);
@@ -85,6 +86,24 @@ export function useMultiplayer(): MultiplayerContext {
     });
     socketRef.current = socket;
 
+    // Load WebRTC ICE servers (STUN + optional short-lived TURN credentials).
+    // Refresh periodically so ephemeral TURN creds never expire mid-session.
+    let iceTimer: number | undefined;
+    const loadIce = async () => {
+      try {
+        const res = await fetch('/api/webrtc-config');
+        if (!res.ok) return;
+        const cfg = (await res.json()) as { iceServers?: RTCIceServer[] };
+        if (Array.isArray(cfg.iceServers) && cfg.iceServers.length > 0) {
+          iceConfigRef.current = { iceServers: cfg.iceServers };
+        }
+      } catch {
+        // keep STUN-only default if the endpoint is unreachable
+      }
+    };
+    loadIce();
+    iceTimer = window.setInterval(loadIce, 25 * 60 * 1000);
+
     const applySnapshot = (data: {
       selfId?: string;
       players: PlayerData[];
@@ -115,7 +134,7 @@ export function useMultiplayer(): MultiplayerContext {
         if (existing) existing.close();
 
         setWebrtcStatus('connecting');
-        const pc = new RTCPeerConnection(RTC_CONFIG);
+        const pc = new RTCPeerConnection(iceConfigRef.current);
         peerConnsRef.current.set(targetId, pc);
 
         if (withDataChannel) {
@@ -307,7 +326,7 @@ export function useMultiplayer(): MultiplayerContext {
         if (existing) existing.close();
 
         setWebrtcStatus('connecting');
-        const pc = new RTCPeerConnection(RTC_CONFIG);
+        const pc = new RTCPeerConnection(iceConfigRef.current);
         peerConnsRef.current.set(fromId, pc);
 
         pc.ondatachannel = (event) => {
@@ -362,6 +381,7 @@ export function useMultiplayer(): MultiplayerContext {
     });
 
     return () => {
+      if (iceTimer) window.clearInterval(iceTimer);
       closeAllPeers();
       socket.disconnect();
     };

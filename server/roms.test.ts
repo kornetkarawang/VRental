@@ -65,7 +65,9 @@ test('setGameCatalog re-points stations to real ROMs and selectStationGame appli
 
   // Selecting a SNES game updates romUrl + core
   const snes = games.find((g) => g.core === 'snes');
+  assert.ok(snes, 'a snes ROM was scanned');
   const updated = selectStationGame(state, 'tv-1', snes.id);
+  assert.ok(updated, 'selectStationGame returned a station');
   assert.equal(updated.gameId, snes.id);
   assert.equal(updated.core, 'snes');
   assert.equal(updated.romUrl, snes.romUrl);

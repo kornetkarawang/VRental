@@ -1,0 +1,47 @@
+# Example coturn configuration for RentalPS Virtual (TURN relay for WebRTC)
+# Copy to: /etc/turnserver.conf   (package: apt install coturn; enable in /etc/default/coturn)
+#
+# This uses coturn's REST API / static-auth-secret mode so the RentalPS backend
+# can hand out SHORT-LIVED credentials (HMAC) via /api/webrtc-config. The value
+# of static-auth-secret MUST equal the TURN_SECRET env var on the Node server.
+
+# ---- Listeners -------------------------------------------------------------
+listening-port=3478
+tls-listening-port=5349
+listening-ip=0.0.0.0
+
+# ---- Public / relay addressing (IMPORTANT on a VPS behind NAT) -------------
+# Replace with your VPS public IP. If the box has only a public IP on the NIC,
+# one value is enough: external-ip=YOUR_PUBLIC_IP
+# If behind NAT: external-ip=PUBLIC_IP/PRIVATE_IP
+external-ip=YOUR_PUBLIC_IP
+relay-ip=YOUR_PUBLIC_IP
+
+# ---- Auth (REST API / ephemeral credentials) -------------------------------
+use-auth-secret
+static-auth-secret=change_me_to_a_long_random_secret
+realm=turn.example.com
+
+# Generate the secret with:  openssl rand -hex 32
+# and set the SAME value in the app .env as TURN_SECRET.
+
+# ---- TLS (turns:) — required for HTTPS pages / strict networks -------------
+# Point to your Let's Encrypt certs (same domain as TURN_HOST / realm).
+server-name=turn.example.com
+cert=/etc/letsencrypt/live/turn.example.com/fullchain.pem
+pkey=/etc/letsencrypt/live/turn.example.com/privkey.pem
+
+# ---- Relay port range (open these UDP ports in the firewall) ---------------
+min-port=49160
+max-port=49200
+
+# ---- Behaviour -------------------------------------------------------------
+fingerprint
+no-multicast-peers
+no-cli
+denied-peer-ip=0.0.0.0-255.255.255.255   # OPTIONAL: lock down relay destinations
+# allowed-peer-ip=YOUR_VPS_IP             # if you only relay back to your own app
+
+# ---- Logging ---------------------------------------------------------------
+log-file=/var/log/turnserver.log
+simple-log
