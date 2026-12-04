@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Expanded ruko + 8 TV stations** — the store floor is enlarged (interior now ~14×13 m, walls/floor
+  scaled to match) and doubled to **8 TVs (4 per side wall)** arranged in rows facing a wider central
+  aisle. Station layout is now generated from `SIDE_X` / `ROWS_Z` constants (`server/state.js`), so
+  adding more rows is a one-line change; seats, colliders and the 3D rigs derive from it automatically.
+  Kasir counter, snack rack and waiting bench relocated to the back-center / front corners to keep the
+  aisle clear; an extra side-wall poster added. `ROOM_BOUNDS`, movement clamps and the title/follow
+  camera framing were widened accordingly.
+
 - **Choose-a-game-before-boot flow** — when a player sits as P1, the TV now shows a game-selection
   menu (list of ROMs) instead of auto-launching. The EmulatorJS core boots only after a game is
   picked. A **Ganti Game** button returns to the menu (stopping the emulator) so players can switch

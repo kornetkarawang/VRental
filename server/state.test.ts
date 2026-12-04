@@ -20,6 +20,9 @@ test('joinPlayer spawns player in open aisle and removePlayer vacates seat', () 
   assert.equal(state.stations.get('tv-3')?.romUrl, '/roms/winning_eleven.chd');
   assert.equal(state.stations.get('tv-4')?.romUrl, '/roms/bishibashi.chd');
   assert.equal(state.stations.get('tv-1')?.biosUrl, '/bios/scph5501.bin');
+  assert.equal(state.stations.size, 8);
+  assert.ok(state.stations.get('tv-8'), 'tv-8 (right wall, front row) should exist');
+  assert.equal(state.stations.get('tv-8')?.romUrl, '/roms/bishibashi.chd');
 
   const p1 = joinPlayer(state, 'sock-1', 'Budi');
   assert.equal(p1.name, 'Budi');
@@ -84,8 +87,8 @@ test('updatePlayerTransform clamps coordinates within ruko bounds and ignores se
   joinPlayer(state, 'sock-9', 'Dika');
   const moved = updatePlayerTransform(state, 'sock-9', { x: 99, z: -99 }, 1.2, true);
   assert.ok(moved);
-  assert.equal(moved.position.x, 6.2);
-  assert.equal(moved.position.z, -5.2);
+  assert.equal(moved.position.x, 7.0);
+  assert.equal(moved.position.z, -6.6);
 
   sitInSeat(state, 'sock-9', 'tv-1', 'P1');
   const blocked = updatePlayerTransform(state, 'sock-9', { x: 0, z: 0 }, 0, true);

@@ -29,8 +29,8 @@ export class CameraController {
   update(dt, elapsed, shellState, selfPlayer, stations) {
     if (shellState === 'title') {
       const angle = elapsed * 0.18;
-      _camGoal.set(Math.sin(angle) * 8.2, 7.6, Math.cos(angle) * 8.6);
-      _lookGoal.set(0, 0.9, -0.8);
+      _camGoal.set(Math.sin(angle) * 10.6, 8.8, Math.cos(angle) * 10.6);
+      _lookGoal.set(0, 1.0, -0.6);
       const alpha = 1 - Math.exp(-3 * dt);
       this.camera.position.lerp(_camGoal, alpha);
       this.currentLookAt.lerp(_lookGoal, alpha);
@@ -74,7 +74,7 @@ export class CameraController {
         this.currentLookAt.z = THREE.MathUtils.damp(this.currentLookAt.z, _lookGoal.z, 10.0, dt);
       }
     } else if (selfPlayer) {
-      _camGoal.set(selfPlayer.position.x + 6.8, 7.8, selfPlayer.position.z + 7.4);
+      _camGoal.set(selfPlayer.position.x + 7.8, 8.8, selfPlayer.position.z + 8.4);
       _lookGoal.set(selfPlayer.position.x, 0.85, selfPlayer.position.z - 0.3);
 
       this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 5.0, dt);

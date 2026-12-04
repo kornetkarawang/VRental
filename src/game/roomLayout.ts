@@ -9,10 +9,10 @@ export interface AabbCollider {
 }
 
 export const ROOM_BOUNDS = {
-  minX: -6.1,
-  maxX: 6.1,
-  minZ: -5.2,
-  maxZ: 5.2,
+  minX: -7.0,
+  maxX: 7.0,
+  minZ: -6.6,
+  maxZ: 6.6,
 };
 
 export const PLAYER_RADIUS = 0.34;
@@ -24,12 +24,12 @@ export const PLAYER_SPEED = 3.4;
  */
 export function getStaticColliders(stations: TvStationData[]): AabbCollider[] {
   const colliders: AabbCollider[] = [
-    // Kasir / Billing counter at back-center-left/right
-    { id: 'kasir-counter', minX: -1.7, maxX: 1.7, minZ: -5.3, maxZ: -3.7 },
-    // Snack display rack near entrance
-    { id: 'snack-rack', minX: 4.5, maxX: 6.2, minZ: 4.1, maxZ: 5.3 },
-    // Waiting bench near entrance left
-    { id: 'waiting-bench', minX: -6.2, maxX: -4.1, minZ: 4.2, maxZ: 5.3 },
+    // Kasir / Billing counter at back-center
+    { id: 'kasir-counter', minX: -1.7, maxX: 1.7, minZ: -6.4, maxZ: -4.9 },
+    // Snack display rack in the front-right corner (clear of the side TV rows)
+    { id: 'snack-rack', minX: 5.7, maxX: 7.0, minZ: 5.0, maxZ: 6.5 },
+    // Waiting bench in the front-left corner
+    { id: 'waiting-bench', minX: -7.0, maxX: -5.7, minZ: 5.0, maxZ: 6.5 },
   ];
 
   for (const st of stations) {

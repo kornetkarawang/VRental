@@ -11,16 +11,31 @@ export const GAME_CATALOG = [
   { id: 'bishibashi', title: 'Bishi Bashi Special', genre: 'Party', romUrl: '/roms/bishibashi.chd', core: 'psx' },
 ];
 
+// ---- Ruko layout geometry (single source of truth, mirrored in roomLayout.ts) ----
+// Two rows of TV stations along the LEFT (-X) and RIGHT (+X) walls, facing the
+// central aisle. Extend ROWS_Z / add rows to grow the shop; positions, seats and
+// colliders are all derived, so nothing else needs hand-editing.
+export const SIDE_X = 5.2;
+export const ROWS_Z = [-4.2, -1.4, 1.4, 4.2];
+
 /**
  * Create initial authoritative state for the RentalPS Virtual room.
  */
 export function createRentalState() {
-  const stations = [
-    createStation('tv-1', 'TV 01', 'tekken3', -4.2, -3.4, 0),
-    createStation('tv-2', 'TV 02', 'ctr', -4.2, 1.4, 0),
-    createStation('tv-3', 'TV 03', 'winning_eleven', 4.2, -3.4, Math.PI),
-    createStation('tv-4', 'TV 04', 'bishibashi', 4.2, 1.4, Math.PI),
-  ];
+  /** @type {any[]} */
+  const stations = [];
+  let n = 0;
+  /** @param {number} x */
+  const pushRow = (x) => {
+    for (const z of ROWS_Z) {
+      n += 1;
+      const game = GAME_CATALOG[(n - 1) % GAME_CATALOG.length];
+      const label = `TV ${String(n).padStart(2, '0')}`;
+      stations.push(createStation(`tv-${n}`, label, game.id, x, z, 0));
+    }
+  };
+  pushRow(-SIDE_X); // left wall, faces +X
+  pushRow(SIDE_X);  // right wall, faces -X
 
   return {
     players: new Map(),
@@ -203,8 +218,8 @@ export function updatePlayerTransform(state, playerId, position, rotationY, isMo
   const player = state.players.get(playerId);
   if (!player || player.seatedAt) return null;
 
-  const clampedX = Math.max(-6.2, Math.min(6.2, Number(position.x) || 0));
-  const clampedZ = Math.max(-5.2, Math.min(5.2, Number(position.z) || 0));
+  const clampedX = Math.max(-7.0, Math.min(7.0, Number(position.x) || 0));
+  const clampedZ = Math.max(-6.6, Math.min(6.6, Number(position.z) || 0));
 
   player.position = {
     x: Number(clampedX.toFixed(3)),

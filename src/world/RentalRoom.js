@@ -47,7 +47,7 @@ function createTileFloorTexture(maxAnisotropy) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(7, 6);
+  tex.repeat.set(8, 8);
   tex.anisotropy = maxAnisotropy;
   return tex;
 }
@@ -250,7 +250,7 @@ export class RentalRoom {
     // 1. Ceramic Tile Floor
     const floorTex = createTileFloorTexture(maxAnisotropy);
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(13.2, 11.4),
+      new THREE.PlaneGeometry(15.6, 14.4),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: floorTex,
@@ -267,7 +267,7 @@ export class RentalRoom {
       new THREE.BoxGeometry(2.6, 0.02, 1.4),
       new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 }),
     );
-    matMesh.position.set(0, 0.02, -3.1);
+    matMesh.position.set(0, 0.02, -4.4);
     matMesh.receiveShadow = this.enableShadows;
     this.root.add(matMesh);
 
@@ -294,31 +294,31 @@ export class RentalRoom {
     };
 
     // Back wall (-Z)
-    addWall(13.6, 1.2, 0.25, 0, 0.6, -5.7, wallLowerMat);
-    addWall(13.6, 2.4, 0.25, 0, 2.4, -5.7, wallUpperMat);
-    addWall(13.6, 0.14, 0.28, 0, 1.24, -5.7, trimMat);
+    addWall(15.6, 1.2, 0.25, 0, 0.6, -7.1, wallLowerMat);
+    addWall(15.6, 2.4, 0.25, 0, 2.4, -7.1, wallUpperMat);
+    addWall(15.6, 0.14, 0.28, 0, 1.24, -7.1, trimMat);
 
     // Left wall (-X)
-    addWall(0.25, 1.2, 11.6, -6.65, 0.6, 0, wallLowerMat);
-    addWall(0.25, 2.4, 11.6, -6.65, 2.4, 0, wallUpperMat);
-    addWall(0.28, 0.14, 11.6, -6.65, 1.24, 0, trimMat);
+    addWall(0.25, 1.2, 14.4, -7.7, 0.6, 0, wallLowerMat);
+    addWall(0.25, 2.4, 14.4, -7.7, 2.4, 0, wallUpperMat);
+    addWall(0.28, 0.14, 14.4, -7.7, 1.24, 0, trimMat);
 
     // Right wall (+X)
-    addWall(0.25, 1.2, 11.6, 6.65, 0.6, 0, wallLowerMat);
-    addWall(0.25, 2.4, 11.6, 6.65, 2.4, 0, wallUpperMat);
-    addWall(0.28, 0.14, 11.6, 6.65, 1.24, 0, trimMat);
+    addWall(0.25, 1.2, 14.4, 7.7, 0.6, 0, wallLowerMat);
+    addWall(0.25, 2.4, 14.4, 7.7, 2.4, 0, wallUpperMat);
+    addWall(0.28, 0.14, 14.4, 7.7, 1.24, 0, trimMat);
 
     // Front Rolling-Door Jambs (+Z)
-    addWall(3.2, 1.1, 0.25, -4.9, 0.55, 5.65, wallLowerMat);
-    addWall(3.2, 1.1, 0.25, 4.9, 0.55, 5.65, wallLowerMat);
-    addWall(4.2, 0.03, 0.4, 0, 0.015, 5.65, new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 }));
+    addWall(5.0, 1.1, 0.25, -5.2, 0.55, 7.05, wallLowerMat);
+    addWall(5.0, 1.1, 0.25, 5.2, 0.55, 7.05, wallLowerMat);
+    addWall(5.6, 0.03, 0.4, 0, 0.015, 7.05, new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 }));
 
     // 3. Ruko Banner & Retro Game Posters
     const banner = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.4, 1.1),
+      new THREE.PlaneGeometry(5.2, 1.1),
       new THREE.MeshStandardMaterial({ map: createRukoBannerTexture(), roughness: 0.4 }),
     );
-    banner.position.set(0, 2.75, -5.55);
+    banner.position.set(0, 2.75, -6.95);
     this.root.add(banner);
 
     const poster1 = new THREE.Mesh(
@@ -328,7 +328,7 @@ export class RentalRoom {
         roughness: 0.5,
       }),
     );
-    poster1.position.set(-4.1, 2.2, -5.55);
+    poster1.position.set(-4.9, 2.2, -6.95);
     this.root.add(poster1);
 
     const poster2 = new THREE.Mesh(
@@ -338,7 +338,7 @@ export class RentalRoom {
         roughness: 0.5,
       }),
     );
-    poster2.position.set(4.1, 2.2, -5.55);
+    poster2.position.set(4.9, 2.2, -6.95);
     this.root.add(poster2);
 
     const posterSide = new THREE.Mesh(
@@ -349,25 +349,36 @@ export class RentalRoom {
       }),
     );
     posterSide.rotation.y = Math.PI / 2;
-    posterSide.position.set(-6.5, 2.2, -1.0);
+    posterSide.position.set(-7.55, 2.2, -1.6);
     this.root.add(posterSide);
+
+    const posterSideRight = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.15, 1.4),
+      new THREE.MeshStandardMaterial({
+        map: createPosterTexture('BALAP 99', 'CTR/Mario', '#1e1b4b', '#38bdf8'),
+        roughness: 0.5,
+      }),
+    );
+    posterSideRight.rotation.y = -Math.PI / 2;
+    posterSideRight.position.set(7.55, 2.2, 1.6);
+    this.root.add(posterSideRight);
 
     // 4. Kasir Counter & Abang Penjaga Rental NPC
     const kasir = this.buildKasirCounter();
-    kasir.position.set(0, 0, -4.45);
+    kasir.position.set(0, 0, -5.6);
     this.root.add(kasir);
 
     this.keeperGroup = this.buildAbangPenjaga();
-    this.keeperGroup.position.set(0.15, 0, -5.05);
+    this.keeperGroup.position.set(0.15, 0, -6.2);
     this.root.add(this.keeperGroup);
 
-    // 5. Snack Rack & Waiting Bench
+    // 5. Snack Rack & Waiting Bench (front corners)
     const snack = this.buildSnackRack();
-    snack.position.set(5.35, 0, 4.75);
+    snack.position.set(6.3, 0, 5.6);
     this.root.add(snack);
 
     const bench = this.buildWaitingBench();
-    bench.position.set(-5.1, 0, 4.75);
+    bench.position.set(-6.3, 0, 5.6);
     this.root.add(bench);
   }
 
