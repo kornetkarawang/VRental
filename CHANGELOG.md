@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Emulation acceleration (graphics + audio)** — the "game within a game" now runs much faster:
+  - **WASM threads**: the server sends `Cross-Origin-Opener-Policy: same-origin` +
+    `Cross-Origin-Embedder-Policy: credentialless`, enabling `crossOriginIsolated` → `SharedArrayBuffer`.
+    `PS1Machine` sets `EJS_threads` **only when isolation is actually available** (the psx core does not
+    *require* threads, so unsupported browsers gracefully stay single-threaded instead of erroring).
+  - **No more zombie emulators**: `PS1Machine.halt()` fully tears down the live EmulatorJS instance
+    (script + hidden host DOM + pause), and `EmulatorManager` now calls it whenever a TV stops being the
+    local host seat (player left / switched TV / TV off). Previously each visited TV kept an emulator
+    running its own render+audio loop in the background, which is what made play slow down over time.
+  - **Texture upload cost**: the per-frame `CanvasTexture` now sets `generateMipmaps = false` (it is
+    re-uploaded every frame, so per-frame mipmap regeneration was wasted GPU work).
+  - **Audio**: `EJS_volume = 1` (EmulatorJS otherwise starts at 50%).
+  - All 8 TV stations are data-driven and boot real PS1 emulation for whichever seat the local player
+    occupies as P1 (verified: station generation, `/api/ps1-assets` gating, and the boot path).
 - **BIOS upload from the admin panel** — alongside ROM management, the admin modal now has a **BIOS PS1**
   section: upload a BIOS file (`.bin/.rom/.dat/.md/.img`) and the server stores it as the canonical
   `ASSETS_DIR/bios/scph5501.bin` the emulator loads. Includes a status badge (installed / size / date),

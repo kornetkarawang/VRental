@@ -42,8 +42,10 @@ export class EmulatorManager {
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.minFilter = THREE.LinearFilter;
     this.texture.magFilter = THREE.LinearFilter;
-    // Sharper when the screen is viewed at an oblique angle (no mipmaps since the
-    // canvas updates every frame).
+    // The canvas is re-uploaded to the GPU every frame; skipping mipmaps avoids a
+    // costly per-frame mipmap regeneration (big texture-update speedup).
+    this.texture.generateMipmaps = false;
+    // Sharper when the screen is viewed at an oblique angle.
     this.texture.anisotropy = 4;
 
     /** @type {{ name: string, core: 'psx' | 'gba' | 'nes' | 'snes', sizeKb: number, loadedAt: number } | null} */
@@ -180,22 +182,27 @@ export class EmulatorManager {
     // seated), we STOP the emulator so the player is returned to the game menu
     // instead of a game auto-launching. A game only boots after it is chosen.
     const gameChanged = isHost && this.lastHostGameId != null && this.lastHostGameId !== params.gameId;
+
+    // Tear down any live EmulatorJS instance when this TV is NOT the local player's
+    // active host seat (TV off, player left, switched TV, or P2/spectator). This is
+    // the key fix for emulation slowing down over time: without it every TV you sat
+    // on keeps a zombie emulator running its own render+audio loop in the background.
+    if (this.ps1Machine.isBooted && (!isOn || !isHost)) {
+      this.ps1Machine.halt();
+    }
+
     if (isOn && isHost && (!this.wasHost || gameChanged)) {
       this.wasHost = true;
-      if (this.ps1Machine.isBooted) this.ps1Machine.shutdown();
+      this.ps1Machine.halt();
       this.ejectRom();
-    } else if (!isHost && this.wasHost) {
+    } else if (!isHost) {
       this.wasHost = false;
     }
     this.lastHostGameId = isHost ? params.gameId : null;
 
-    if (!isOn && this.ps1Machine.isBooted) {
-      this.ps1Machine.shutdown();
-    }
-
     // While the player is choosing, show the menu and do NOT boot or run the sim.
     if (isOn && isHost && awaitingSelection && this.ctx) {
-      if (this.ps1Machine.isBooted) this.ps1Machine.shutdown();
+      if (this.ps1Machine.isBooted) this.ps1Machine.halt();
       this.renderSelectMenu(stationName, billingSeconds);
       this.texture.needsUpdate = true;
       return;

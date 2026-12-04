@@ -34,6 +34,17 @@ import { isUploadEnabled, streamToFile, sanitizeRomFilename, verifyAdminToken, B
 export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
   const state = createRentalState();
 
+  // Cross-origin isolation -> SharedArrayBuffer -> EmulatorJS WASM threads.
+  // This is the single biggest PS1 emulation speedup ("game within a game" runs
+  // many times faster multi-threaded). `credentialless` keeps cross-origin
+  // resources (Google Fonts) loadable; browsers without support ignore the
+  // header and the client simply runs single-threaded (graceful degradation).
+  app.use((_req, res, next) => {
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+    next();
+  });
+
   // Runtime asset root: BIOS, ROMs and self-hosted EmulatorJS live here so they can
   // be added/removed on the server WITHOUT rebuilding the frontend bundle.
   const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

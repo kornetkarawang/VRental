@@ -199,6 +199,27 @@ node scripts/seed-assets.mjs \
 > sekali (atau `scp` file-nya), lalu `docker compose up -d`. ROM tambahan juga bisa diunggah lewat
 > panel **Upload ROM** di UI.
 
+### 7. Performa: akselerasi emulator (threads)
+
+Agar "game di dalam game" tidak berat, EmulatorJS diaktifkan dengan **WASM threads** (percepatan
+terbesar untuk core `psx`). Ini butuh **cross-origin isolation** (`SharedArrayBuffer`), yang sudah
+diberikan otomatis oleh backend lewat header:
+
+```
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: credentialless
+```
+
+- Header dipasang di `server/index.js`, jadi berlaku untuk **PM2 maupun Docker** tanpa konfigurasi
+  tambahan. `EJS_threads` hanya dinyalakan **kalau `crossOriginIsolated` benar-benar aktif**; jika
+  browser/ponsi tidak mendukung, emulator tetap jalan **single-thread** (tidak error).
+- Jika pakai **Nginx** di depan, jangan set `Cross-Origin-Embedder-Policy` duplikat (biarkan dari
+  backend). `credentialless` tetap mengizinkan Google Fonts dimuat.
+- **Volume** audio dinaikkan ke penuh (`EJS_volume = 1`), dan **instance EmulatorJS lama di-*teardown***
+  saat berpindah TV (tidak ada "zombie emulator" yang menumpuk dan memperlambat).
+
+> Uji cepat: buka DevTools → Console, ketik `crossOriginIsolated`. Bila `true`, threads aktif.
+
 ---
 
 ## Menjalankan di Lokal (Development)

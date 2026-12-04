@@ -41,6 +41,17 @@ test('PS1Machine configures 4 default TV CHD cartridges and /bios/scph5501.bin B
   assert.equal(tv2.biosUrl, '/bios/scph5501.bin');
 });
 
+test('PS1Machine.halt() fully resets boot state (prevents zombie emulator instances)', () => {
+  const machine = new PS1Machine('tv-3');
+  machine.usingLiveEjs = true;
+  machine.isBooted = true;
+  machine.bootStage = 'running';
+  machine.halt();
+  assert.equal(machine.isBooted, false);
+  assert.equal(machine.bootStage, 'idle');
+  assert.equal(machine.usingLiveEjs, false);
+});
+
 test('PS1Machine boots cleanly and dispatches EmulatorJS keyboard events for Player 1 & Player 2', async () => {
   const machine = new PS1Machine('tv-1');
   await machine.boot();

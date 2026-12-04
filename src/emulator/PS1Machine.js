@@ -187,6 +187,13 @@ export class PS1Machine {
     win.EJS_pathtodata = '/emulatorjs/data/';
     win.EJS_startOnLoaded = true;
     win.EJS_disableDatabases = true;
+    // Graphics/CPU acceleration: enable WASM threads ONLY when SharedArrayBuffer is
+    // actually available (cross-origin isolation via COOP/COEP headers). The psx core
+    // does NOT require threads, so when isolation is off we leave it single-threaded
+    // (still boots) instead of tripping EmulatorJS's "threads but SAB unavailable" error.
+    win.EJS_threads = Boolean(win.crossOriginIsolated);
+    // Full audio volume by default (EmulatorJS otherwise starts at 0.5).
+    win.EJS_volume = 1;
     win.EJS_defaultControls = buildEmulatorJsDefaultControls();
     // Hide all EmulatorJS toolbar buttons so only our custom 3D CRT + VirtualController remain visible
     win.EJS_Buttons = {
@@ -291,6 +298,35 @@ export class PS1Machine {
     this.bootStage = 'idle';
     this.biosTimer = 0;
     this.lastPads = { P1: {}, P2: {} };
+  }
+
+  /**
+   * Full teardown of the live EmulatorJS instance (script + hidden host DOM) so it
+   * stops running its own render/audio loop. Call this whenever the station is no
+   * longer the local host (player left / switched TV / TV off) to prevent zombie
+   * emulator instances from accumulating and slowing the page over time.
+   */
+  halt() {
+    this.shutdown();
+    this.usingLiveEjs = false;
+    if (typeof window !== 'undefined') {
+      const em = /** @type {any} */ (window).EJS_emulator;
+      if (em && typeof em.pause === 'function') {
+        try {
+          em.pause();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    if (this.loaderScript) {
+      this.loaderScript.remove();
+      this.loaderScript = null;
+    }
+    if (this.hostContainer) {
+      this.hostContainer.remove();
+      this.hostContainer = null;
+    }
   }
 
   /**
