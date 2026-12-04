@@ -233,7 +233,7 @@ export function RukoScene3D({
         const entry = rentalRoom.tvRigs.get(st.id);
         if (!entry) continue;
 
-        entry.emulator.setBuiltInGame(st.gameId, st.romUrl, st.gameTitle);
+        entry.emulator.setBuiltInGame(st.gameId, st.romUrl, st.gameTitle, st.core);
         entry.powerLedMaterial.emissiveIntensity = st.isOn ? 1.8 : 0.0;
         entry.screenMaterial.emissiveIntensity = st.isOn ? 0.95 : 0.15;
         if (entry.crtLight) {

@@ -21,7 +21,7 @@ export interface TvStationData {
   gameTitle: string;
   romUrl: string;
   biosUrl: string;
-  core: 'psx';
+  core: string;
   position: Vec3;
   rotationY: number;
   isOn: boolean;
@@ -51,6 +51,12 @@ export interface GameCatalogItem {
   title: string;
   genre: string;
   romUrl: string;
+  /** EmulatorJS core (psx, gba, snes, ...). Defaults to 'psx' for built-in catalog. */
+  core?: string;
+  /** Original ROM filename on the server (present for folder-scanned ROMs). */
+  filename?: string;
+  /** ROM size in bytes (informational). */
+  sizeBytes?: number;
 }
 
 export interface GamepadState {

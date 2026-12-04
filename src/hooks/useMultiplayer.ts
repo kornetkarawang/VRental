@@ -28,6 +28,7 @@ export interface MultiplayerContext {
   loadRomForStation: (stationId: string, file: File) => Promise<{ name: string; core: string } | null>;
   sendP2Gamepad: (stationId: string, gamepad: GamepadState) => void;
   broadcastCrtState: (stationId: string, state: CrtSerializableState) => void;
+  refreshGames: () => void;
 }
 
 const RTC_CONFIG: RTCConfiguration = {
@@ -270,6 +271,10 @@ export function useMultiplayer(): MultiplayerContext {
       remoteCrtStatesRef.current.set(stationId, gameState);
     });
 
+    socket.on('games:updated', ({ games }: { games: GameCatalogItem[] }) => {
+      if (Array.isArray(games)) setGames(games);
+    });
+
     // WebRTC Signaling: P1 Host initiates PeerConnection + DataChannel + 30fps CRT video stream
     socket.on('webrtc:session-ready', async ({ stationId, role, peerId }: {
       stationId: string;
@@ -434,6 +439,10 @@ export function useMultiplayer(): MultiplayerContext {
     }
   }, []);
 
+  const refreshGames = useCallback(() => {
+    socketRef.current?.emit('games:refresh');
+  }, []);
+
   return {
     connected,
     selfId,
@@ -457,5 +466,6 @@ export function useMultiplayer(): MultiplayerContext {
     loadRomForStation,
     sendP2Gamepad,
     broadcastCrtState,
+    refreshGames,
   };
 }

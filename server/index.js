@@ -14,11 +14,13 @@ import {
   removePlayer,
   selectStationGame,
   serializeStation,
+  setGameCatalog,
   sitInSeat,
   tickBillingTimers,
   toggleTvPower,
   updatePlayerTransform,
 } from './state.js';
+import { scanRomCatalog } from './roms.js';
 
 /**
  * Attaches Express API routes, Socket.io multiplayer handlers,
@@ -28,6 +30,28 @@ import {
  */
 export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
   const state = createRentalState();
+
+  // Runtime asset root: BIOS, ROMs and self-hosted EmulatorJS live here so they can
+  // be added/removed on the server WITHOUT rebuilding the frontend bundle.
+  const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const assetsRoot = process.env.ASSETS_DIR
+    ? path.resolve(process.env.ASSETS_DIR)
+    : path.join(projectRoot, 'public');
+  const romsDir = path.join(assetsRoot, 'roms');
+
+  // Serve runtime assets directly (Range requests supported for large ROM files).
+  const staticOpts = { index: false, fallthrough: true, maxAge: '1h' };
+  app.use('/roms', express.static(path.join(assetsRoot, 'roms'), staticOpts));
+  app.use('/bios', express.static(path.join(assetsRoot, 'bios'), staticOpts));
+  app.use('/emulatorjs', express.static(path.join(assetsRoot, 'emulatorjs'), staticOpts));
+
+  /** Rescan the ROMs folder and refresh the authoritative game catalog. */
+  function refreshCatalog() {
+    const games = scanRomCatalog(romsDir);
+    setGameCatalog(state, games);
+    return games;
+  }
+  refreshCatalog();
 
   const io = new SocketIOServer(httpServer, {
     cors: {
@@ -43,6 +67,7 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
       status: 'ok',
       playersOnline: state.players.size,
       activeStations: Array.from(state.stations.values()).filter((s) => s.isOn).length,
+      availableGames: (state.games || []).length,
       uptime: Math.round(process.uptime()),
     });
   });
@@ -51,13 +76,18 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
     res.json(getPublicSnapshot(state));
   });
 
+  // Dynamic game catalog scanned live from the ROMs folder.
+  app.get('/api/games', (_req, res) => {
+    res.json({ games: refreshCatalog() });
+  });
+
   // Safe check for VPS-hosted PS1 BIOS, CHD cartridges, and self-hosted EmulatorJS files (prevents client 404 noise)
   app.get('/api/ps1-assets', (_req, res) => {
-    const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     /** @param {string} relUrl */
     const resolveAsset = (relUrl) => {
-      const cleanRel = String(relUrl || '').replace(/^\/+/, '');
+      const cleanRel = decodeURIComponent(String(relUrl || '').replace(/^\/+/, ''));
       const candidates = [
+        path.join(assetsRoot, cleanRel),
         path.join(projectRoot, 'public', cleanRel),
         path.join(projectRoot, 'dist', cleanRel),
       ];
@@ -95,10 +125,16 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
   }, 1000);
 
   io.on('connection', (socket) => {
-    // Immediately send current room snapshot so lobby preview is live
+    // Immediately send current room snapshot so lobby preview is live & up to date
+    refreshCatalog();
     socket.emit('room:init', {
       selfId: socket.id,
       ...getPublicSnapshot(state),
+    });
+
+    // Force a re-scan of the ROMs folder and push the updated catalog to this client
+    socket.on('games:refresh', () => {
+      socket.emit('games:updated', { games: refreshCatalog() });
     });
 
     socket.on('player:join', ({ name } = {}) => {

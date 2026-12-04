@@ -3,11 +3,12 @@
 export const DEFAULT_BILLING_SECONDS = 15 * 60; // 15 minutes per session
 export const PS1_BIOS_URL = '/bios/scph5501.bin';
 
+/** @type {import('../src/game/types').GameCatalogItem[]} */
 export const GAME_CATALOG = [
-  { id: 'tekken3', title: 'Tekken 3', genre: 'Fighting', romUrl: '/roms/tekken3.chd' },
-  { id: 'ctr', title: 'Crash Team Racing', genre: 'Racing', romUrl: '/roms/ctr.chd' },
-  { id: 'winning_eleven', title: 'Winning Eleven', genre: 'Sports', romUrl: '/roms/winning_eleven.chd' },
-  { id: 'bishibashi', title: 'Bishi Bashi Special', genre: 'Party', romUrl: '/roms/bishibashi.chd' },
+  { id: 'tekken3', title: 'Tekken 3', genre: 'Fighting', romUrl: '/roms/tekken3.chd', core: 'psx' },
+  { id: 'ctr', title: 'Crash Team Racing', genre: 'Racing', romUrl: '/roms/ctr.chd', core: 'psx' },
+  { id: 'winning_eleven', title: 'Winning Eleven', genre: 'Sports', romUrl: '/roms/winning_eleven.chd', core: 'psx' },
+  { id: 'bishibashi', title: 'Bishi Bashi Special', genre: 'Party', romUrl: '/roms/bishibashi.chd', core: 'psx' },
 ];
 
 /**
@@ -24,7 +25,40 @@ export function createRentalState() {
   return {
     players: new Map(),
     stations: new Map(stations.map((s) => [s.id, s])),
+    /** @type {import('../src/game/types').GameCatalogItem[]} */
+    games: [...GAME_CATALOG],
   };
+}
+
+/**
+ * Replaces the available game catalog with a freshly scanned list (from the ROMs
+ * folder). Any station whose current game is no longer available is re-pointed to
+ * an available ROM so its TV always has a valid cartridge. When the list is empty
+ * (no ROMs installed yet) stations keep their built-in simulation defaults.
+ *
+ * @param {ReturnType<typeof createRentalState>} state
+ * @param {import('../src/game/types').GameCatalogItem[]} games
+ */
+export function setGameCatalog(state, games) {
+  const list = Array.isArray(games) ? games : [];
+  state.games = list;
+
+  if (list.length > 0) {
+    const validIds = new Set(list.map((g) => g.id));
+    let i = 0;
+    for (const station of state.stations.values()) {
+      if (!validIds.has(station.gameId)) {
+        const game = list[i % list.length];
+        station.gameId = game.id;
+        station.gameTitle = game.title;
+        station.romUrl = game.romUrl;
+        station.core = game.core || 'psx';
+      }
+      i += 1;
+    }
+  }
+
+  return state.games;
 }
 
 /**
@@ -71,7 +105,7 @@ function createStation(id, name, gameId, x, z, rotationY) {
     gameTitle: gameMeta.title,
     romUrl: gameMeta.romUrl,
     biosUrl: PS1_BIOS_URL,
-    core: /** @type {'psx'} */ ('psx'),
+    core: /** @type {string} */ ('psx'),
     position: { x, y: 0, z },
     rotationY: effectiveRot,
     isOn: false,
@@ -319,12 +353,14 @@ export function addBillingTime(state, stationId, secondsToAdd = DEFAULT_BILLING_
  */
 export function selectStationGame(state, stationId, gameId) {
   const station = state.stations.get(stationId);
-  const game = GAME_CATALOG.find((g) => g.id === gameId);
+  const catalog = state.games && state.games.length > 0 ? state.games : GAME_CATALOG;
+  const game = catalog.find((g) => g.id === gameId);
   if (!station || !game) return null;
 
   station.gameId = game.id;
   station.gameTitle = game.title;
   station.romUrl = game.romUrl;
+  station.core = game.core || 'psx';
   return serializeStation(station);
 }
 
@@ -392,6 +428,6 @@ export function getPublicSnapshot(state) {
   return {
     players: Array.from(state.players.values()),
     stations: Array.from(state.stations.values()).map(serializeStation),
-    games: GAME_CATALOG,
+    games: state.games && state.games.length > 0 ? state.games : GAME_CATALOG,
   };
 }

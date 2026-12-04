@@ -63,20 +63,79 @@ Aplikasi web multiplayer **3D Isometrik Ruko Rental PlayStation Indonesia** berb
 
 ## Persiapan File BIOS, ROM `.chd`, dan EmulatorJS
 
-1. Siapkan folder `public/` di root proyek:
-   ```bash
-   mkdir -p public/bios public/roms public/emulatorjs
-   ```
-2. Salin file BIOS PS1 legal milik Anda ke:
-   - `public/bios/scph5501.bin`
-3. Salin 4 file game PS1 format `.chd` ke:
-   - `public/roms/tekken3.chd`
-   - `public/roms/ctr.chd`
-   - `public/roms/winning_eleven.chd`
-   - `public/roms/bishibashi.chd`
-4. Salin folder `data/` milik [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) ke `public/emulatorjs/data/` (sehingga `/emulatorjs/data/loader.js` tersedia lokal tanpa bergantung CDN eksternal).
+Aplikasi memakai **EmulatorJS (`core: psx`)** yang di-**self-host** (tanpa CDN) dan membaca ROM/BIOS dari
+sebuah folder aset runtime. Folder ini bisa diisi/diubah **tanpa `npm run build` ulang** — backend
+menyiapkannya sebagai file statis (`/roms`, `/bios`, `/emulatorjs`) dan **auto-scan** daftar game.
 
-> **Catatan:** Apabila file `.chd` atau `scph5501.bin` belum tersedia di server, `PS1Machine` tetap menjalankan sekuens boot PS1 `SCPH-5501` dan mode simulasi interaktif bawaan di layar TV 3D tanpa error 404.
+**Folder aset default = `public/`** di root proyek (bisa diganti via env `ASSETS_DIR`).
+
+```bash
+mkdir -p public/bios public/roms public/emulatorjs
+```
+
+### 1. Unduh & self-host EmulatorJS (sekali saja)
+
+Rilis stabil saat ini: **v4.2.3**. Aset `data/` (loader.js + semua core WASM) ada di satu arsip `.7z`.
+
+```bash
+# Di server (Ubuntu): perlu p7zip untuk ekstrak
+sudo apt install -y p7zip-full
+
+# Unduh arsip resmi (±303 MB) — SHA-256:
+# 07d451bc06fa3ad04ab30d9b94eb63ac34ad0babee52d60357b002bde8f3850b
+curl -L -o /tmp/ejs.7z \
+  https://github.com/EmulatorJS/EmulatorJS/releases/download/v4.2.3/4.2.3.7z
+
+# Ekstrak -> menghasilkan folder `data/` (berisi loader.js + core/)
+7z x /tmp/ejs.7z -o/tmp/ejs
+# Sesuaikan bila arsip menaruh data/ di dalam subfolder:
+#   ls /tmp/ejs            -> harus ada 'loader.js' di dalam folder data
+mkdir -p public/emulatorjs
+cp -r /tmp/ejs/data public/emulatorjs/data
+
+# Verifikasi:
+test -f public/emulatorjs/data/loader.js && echo "EmulatorJS OK"
+```
+
+> Setelah ini, `/emulatorjs/data/loader.js` & `/emulatorjs/data/cores/` tersedia lokal.
+
+### 2. Salin BIOS PS1 (legal milik Anda sendiri)
+
+- `public/bios/scph5501.bin`
+
+> Gunakan BIOS yang Anda dump sendiri dari konsol PS1 Anda. Distribusi BIOS berhak cipta tidak legal.
+
+### 3. Isi ROM PS1 (dan konsol lain) ke `public/roms/`
+
+Letakkan file ROM langsung ke folder ini. **Setiap file yang dikenali otomatis muncul di dropdown
+saat pemain duduk di depan TV** — tidak perlu menyentuh kode.
+
+Format yang didukung (→ core EmulatorJS):
+- **PS1**: `.chd`, `.cue`, `.bin`, `.iso`, `.pbp`
+- **GB/GBA**: `.gb`, `.gbc`, `.gba` · **NES**: `.nes` · **SNES**: `.sfc`, `.smc`
+- **N64**: `.n64`, `.z64`, `.v64` · **Sega**: `.md`, `.gen`, `.sms`, `.gg` · **PCE**: `.pce`
+
+```bash
+cp /path/to/Tekken\ 3\ \(USA\).chd public/roms/tekken3.chd
+cp /path/to/Crash\ Team\ Racing\ \(USA\).chd public/roms/ctr.chd
+# dst. — nama file bebas; judul di dropdown diambil dari nama file.
+```
+
+> **Catatan fallback:** Jika `public/roms/` kosong atau aset EmulatorJS/BIOS belum dipasang,
+> `PS1Machine` tetap menampilkan sekuens boot PS1 `SCPH-5501` dan **mini-game simulasi bawaan**
+> (Tekken/CTR/WE/Bishi) di layar TV 3D tanpa error 404. Ini hanya demo — untuk **game PS1 sungguhan**,
+> langkah 1–3 di atas wajib.
+
+### 4. Dropdown daftar ROM (dinamis)
+
+- Backend memindai `public/roms/` saat server start, saat klien terhubung (`room:init`), dan via
+  `GET /api/games`.
+- Hasilnya dikirim ke klien sebagai `mp.games` dan mengisi **dropdown "Pilih Game"** di HUD TV aktif.
+- Menambah ROM baru: taruh file di `public/roms/`, lalu klik **tombol putar (↻ Muat ulang daftar ROM)**
+  di samping dropdown (atau reload halaman) — tanpa restart/rebuild.
+- Memilih game dari dropdown mengirim `tv:selectGame` ke server; TV stasiun tersebut me-reboot
+  `PS1Machine` dengan ROM & core terpilih, dan P1 benar-benar memainkan game asli di browser-nya
+  (P2/penonton menerima stream layar via WebRTC).
 
 ---
 
@@ -114,16 +173,31 @@ sudo chown -R $USER:$USER /var/www/rentalps-virtual
 git clone <URL_REPOSITORY_ANDA> /var/www/rentalps-virtual
 cd /var/www/rentalps-virtual
 
-# Pastikan file public/bios/scph5501.bin, public/roms/*.chd,
-# dan public/emulatorjs/data/ sudah disalin ke server sebelum build
 npm install
 npm run build
 ```
-Perintah `npm run build` akan mem-bundle aplikasi frontend ke folder `dist/` sekaligus menyalin isi `public/` (`bios/`, `roms/`, `emulatorjs/`) ke `dist/`.
+
+`npm run build` mem-bundle frontend ke `dist/`. **ROM/BIOS/EmulatorJS TIDAK perlu ikut build** —
+backend menyajikannya langsung dari folder aset runtime (`public/` atau `ASSETS_DIR`) saat berjalan,
+sehingga Anda bisa menambah/mengganti ROM kapan saja tanpa rebuild.
+
+### 2b. Isi aset runtime (sekali, lalu bebas ditambah)
+
+```bash
+# Buat folder aset & isi sesuai bagian "Persiapan File BIOS, ROM .chd, dan EmulatorJS"
+mkdir -p public/bios public/roms public/emulatorjs
+#   public/bios/scph5501.bin
+#   public/roms/*.chd
+#   public/emulatorjs/data/   (dari arsip 4.2.3.7z)
+```
+
+> Opsional: simpan aset di luar folder proyek agar aman saat update git, lalu arahkan via env,
+> mis. `ASSETS_DIR=/var/www/rentalps-assets` (berisi `bios/`, `roms/`, `emulatorjs/`).
 
 ### 3. Jalankan Backend Node.js dengan PM2
-Sesuaikan `CLIENT_ORIGIN` pada `ecosystem.config.js` dengan domain Anda, lalu jalankan:
+Sesuaikan `PORT` dan `CLIENT_ORIGIN` (domain Anda) pada `ecosystem.config.js` atau file `.env`, lalu jalankan:
 ```bash
+cp .env.example .env      # isi PORT, CLIENT_ORIGIN=https://domain_anda, opsional ASSETS_DIR
 mkdir -p logs
 pm2 start ecosystem.config.js --env production
 pm2 save

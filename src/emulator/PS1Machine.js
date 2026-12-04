@@ -135,8 +135,12 @@ export class PS1Machine {
   /**
    * @param {string} romUrl
    * @param {string} [gameTitle]
+   * @param {string} [core]
    */
-  setCartridge(romUrl, gameTitle) {
+  setCartridge(romUrl, gameTitle, core) {
+    if (core && core !== this.core) {
+      this.core = /** @type {'psx' | 'gba' | 'nes' | 'snes'} */ (core);
+    }
     if (romUrl && romUrl !== this.romUrl) {
       this.romUrl = romUrl;
       if (gameTitle) this.gameTitle = gameTitle;
@@ -174,7 +178,7 @@ export class PS1Machine {
     win.EJS_core = this.core;
     win.EJS_gameUrl = this.romUrl;
     win.EJS_gameName = this.gameTitle;
-    win.EJS_biosUrl = this.biosUrl;
+    win.EJS_biosUrl = this.core === 'psx' ? this.biosUrl : '';
     win.EJS_pathtodata = '/emulatorjs/data/';
     win.EJS_startOnLoaded = true;
     win.EJS_disableDatabases = true;
@@ -204,8 +208,9 @@ export class PS1Machine {
     const assets = await fetchPs1AssetsStatus();
     const isBlobRom = this.romUrl.startsWith('blob:');
     const romReady = isBlobRom || Boolean(assets.roms?.[this.romUrl]);
+    const needsBios = this.core === 'psx';
 
-    if (assets.emulatorJsAvailable && assets.biosAvailable && romReady && !this.loaderScript) {
+    if (assets.emulatorJsAvailable && (!needsBios || assets.biosAvailable) && romReady && !this.loaderScript) {
       this.usingLiveEjs = true;
       const script = document.createElement('script');
       script.src = EMULATORJS_LOADER_URL;

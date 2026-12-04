@@ -313,17 +313,32 @@ export default function App() {
                   </div>
 
                   <select
-                    aria-label="Pilih Game PS1"
+                    aria-label="Pilih Game"
                     value={activeStation.gameId}
                     onChange={(e) => mp.selectGame(activeStation.id, e.target.value)}
-                    className="bg-[#1b2232] border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                    className="bg-[#1b2232] border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100 focus:outline-none focus:border-amber-400 max-w-[10rem]"
                   >
+                    {mp.games.length === 0 && <option value={activeStation.gameId}>{activeStation.gameTitle}</option>}
                     {mp.games.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.title}
+                        {g.core && g.core !== 'psx' ? ` · ${g.core.toUpperCase()}` : ''}
                       </option>
                     ))}
                   </select>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      mp.refreshGames();
+                      showNotice('Memuat ulang daftar ROM...');
+                    }}
+                    aria-label="Muat ulang daftar ROM"
+                    title="Muat ulang daftar ROM dari folder server"
+                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 cursor-pointer"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                  </button>
 
                   <div className="flex items-center gap-1.5 font-mono text-xs lg:text-sm font-bold tabular-nums">
                     <span className={activeStation.billingSeconds <= 60 ? 'text-rose-400' : 'text-yellow-300'}>

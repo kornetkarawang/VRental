@@ -58,12 +58,13 @@ export class EmulatorManager {
    * @param {string} gameId
    * @param {string} [romUrl]
    * @param {string} [gameTitle]
+   * @param {string} [core]
    */
-  setBuiltInGame(gameId, romUrl, gameTitle) {
+  setBuiltInGame(gameId, romUrl, gameTitle, core) {
     if (this.loadedRom) return;
     this.crt.setGame(gameId);
-    if (romUrl || gameTitle) {
-      this.ps1Machine.setCartridge(romUrl || this.ps1Machine.romUrl, gameTitle);
+    if (romUrl || gameTitle || core) {
+      this.ps1Machine.setCartridge(romUrl || this.ps1Machine.romUrl, gameTitle, core);
     }
   }
 
