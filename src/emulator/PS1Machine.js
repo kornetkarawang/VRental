@@ -81,19 +81,22 @@ export function buildEmulatorJsDefaultControls() {
   return controls;
 }
 
-/** @type {Promise<{ biosAvailable: boolean, emulatorJsAvailable: boolean, roms: Record<string, boolean> }> | null} */
-let cachedAssetsPromise = null;
-
+/**
+ * Fetch the server's PS1 asset availability. Fetched fresh on each boot so a
+ * ROM selected/uploaded after page load is recognized immediately (no stale cache).
+ */
 async function fetchPs1AssetsStatus() {
   if (typeof fetch !== 'function') {
     return { biosAvailable: false, emulatorJsAvailable: false, roms: {} };
   }
-  if (!cachedAssetsPromise) {
-    cachedAssetsPromise = fetch('/api/ps1-assets')
-      .then((res) => (res.ok ? res.json() : { biosAvailable: false, emulatorJsAvailable: false, roms: {} }))
-      .catch(() => ({ biosAvailable: false, emulatorJsAvailable: false, roms: {} }));
+  try {
+    const res = await fetch('/api/ps1-assets', { cache: 'no-store' });
+    return res.ok
+      ? await res.json()
+      : { biosAvailable: false, emulatorJsAvailable: false, roms: {} };
+  } catch {
+    return { biosAvailable: false, emulatorJsAvailable: false, roms: {} };
   }
-  return cachedAssetsPromise;
 }
 
 /**

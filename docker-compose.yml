@@ -26,7 +26,9 @@ services:
       # ADMIN_TOKEN: "secret-tambahan-opsional"
       # MAX_ROM_MB: "4096"
     volumes:
-      # ROM/BIOS/EmulatorJS di volume → awet setelah image di-rebuild/update.
+      # EmulatorJS sudah dibake ke image (EMULATORJS_DIR=/app/emulatorjs).
+      # Volume ini cukup berisi bios/ dan roms/ (file milik Anda). Hasil upload
+      # dari UI & ROM/BIOS yang ditaruh di sini awet setelah image di-update.
       - ./rentalps-assets:/data/assets
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

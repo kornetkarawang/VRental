@@ -200,6 +200,20 @@ export class EmulatorManager {
       return;
     }
 
+    // 1b. EmulatorJS is the active engine but its canvas isn't ready yet ->
+    // show a clear "loading" screen instead of the built-in simulation.
+    if (
+      isOn &&
+      isHost &&
+      this.ps1Machine.usingLiveEjs &&
+      this.ps1Machine.bootStage === 'running' &&
+      this.ctx
+    ) {
+      this.renderEjsLoading(gameTitle || 'PlayStation', billingSeconds);
+      this.texture.needsUpdate = true;
+      return;
+    }
+
     // 2. WebRTC remote stream from P1 -> P2 & Spectators
     if (
       isOn &&
@@ -242,6 +256,53 @@ export class EmulatorManager {
 
     this.crt.render(isOn, billingSeconds, stationName);
     this.texture.needsUpdate = true;
+  }
+
+  /**
+   * Renders a "loading EmulatorJS" CRT frame while the real core is starting.
+   * @param {string} gameTitle
+   * @param {number} billingSeconds
+   */
+  renderEjsLoading(gameTitle, billingSeconds) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+
+    ctx.fillStyle = '#05070c';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, 22);
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText('CORE: PSX', 8, 15);
+
+    const mins = String(Math.floor(billingSeconds / 60)).padStart(2, '0');
+    const secs = String(billingSeconds % 60).padStart(2, '0');
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(`${mins}:${secs}`, w - 8, 15);
+    ctx.textAlign = 'center';
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(String(gameTitle || 'PlayStation').slice(0, 28), w / 2, h / 2 - 6);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '10px monospace';
+    ctx.fillText('MEMUAT EMULATOR PS1...', w / 2, h / 2 + 12);
+
+    // Simple animated-looking progress bar
+    const t = (Date.now() % 1500) / 1500;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(48, h / 2 + 24, w - 96, 8);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(48, h / 2 + 24, (w - 96) * t, 8);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
   }
 
   /**

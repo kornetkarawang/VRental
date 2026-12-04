@@ -8,6 +8,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import {
   addBillingTime,
   createRentalState,
+  GAME_CATALOG,
   getPublicSnapshot,
   joinPlayer,
   leaveSeat,
@@ -40,12 +41,16 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
     ? path.resolve(process.env.ASSETS_DIR)
     : path.join(projectRoot, 'public');
   const romsDir = path.join(assetsRoot, 'roms');
+  // EmulatorJS may be baked into the image (EMULATORJS_DIR) or live under ASSETS_DIR.
+  const emulatorjsRoot = process.env.EMULATORJS_DIR
+    ? path.resolve(process.env.EMULATORJS_DIR)
+    : path.join(assetsRoot, 'emulatorjs');
 
   // Serve runtime assets directly (Range requests supported for large ROM files).
   const staticOpts = { index: false, fallthrough: true, maxAge: '1h' };
-  app.use('/roms', express.static(path.join(assetsRoot, 'roms'), staticOpts));
+  app.use('/roms', express.static(romsDir, staticOpts));
   app.use('/bios', express.static(path.join(assetsRoot, 'bios'), staticOpts));
-  app.use('/emulatorjs', express.static(path.join(assetsRoot, 'emulatorjs'), staticOpts));
+  app.use('/emulatorjs', express.static(emulatorjsRoot, staticOpts));
 
   /** Rescan the ROMs folder and refresh the authoritative game catalog. */
   function refreshCatalog() {
@@ -159,6 +164,9 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
 
   // Safe check for VPS-hosted PS1 BIOS, CHD cartridges, and self-hosted EmulatorJS files (prevents client 404 noise)
   app.get('/api/ps1-assets', (_req, res) => {
+    // Always rescan so freshly uploaded/added ROMs are reflected immediately.
+    refreshCatalog();
+
     /** @param {string} relUrl */
     const resolveAsset = (relUrl) => {
       const cleanRel = decodeURIComponent(String(relUrl || '').replace(/^\/+/, ''));
@@ -170,15 +178,24 @@ export function createRentalServer({ httpServer, app, corsOrigin = '*' }) {
       return candidates.some((p) => fs.existsSync(p));
     };
 
+    // Map EVERY catalog ROM (not just the current station assignments) so any
+    // game chosen from the dropdown is recognized as ready.
     /** @type {Record<string, boolean>} */
     const roms = {};
+    const catalog = state.games && state.games.length > 0 ? state.games : GAME_CATALOG;
+    for (const g of catalog) roms[g.romUrl] = resolveAsset(g.romUrl);
     for (const st of state.stations.values()) {
-      roms[st.romUrl] = resolveAsset(st.romUrl);
+      if (!(st.romUrl in roms)) roms[st.romUrl] = resolveAsset(st.romUrl);
     }
+
+    const emulatorJsAvailable = [
+      path.join(emulatorjsRoot, 'data', 'loader.js'),
+      path.join(assetsRoot, 'emulatorjs', 'data', 'loader.js'),
+    ].some((p) => fs.existsSync(p));
 
     res.json({
       biosAvailable: resolveAsset('/bios/scph5501.bin'),
-      emulatorJsAvailable: resolveAsset('/emulatorjs/data/loader.js'),
+      emulatorJsAvailable,
       roms,
     });
   });

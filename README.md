@@ -371,18 +371,19 @@ Repo sudah berisi `Dockerfile`, `docker-compose.yml`, dan workflow GitHub Action
   - Wajib set secrets repo: **`DOCKERHUB_USERNAME`** (`devlover0594`) dan
     **`DOCKERHUB_TOKEN`** = **Docker Hub access token** (bukan GitHub PAT). Buat di
     hub.docker.com → Account Settings → Security → **New Access Token** (scope Read & Write).
-- **Dockerfile multi-stage**: stage *build* memakai Node 22 untuk `npm run build` → `dist/`;
-  stage *runtime* hanya berisi `server/`, `dist/`, dan dependency runtime (express + socket.io).
-- **Aset (BIOS/ROM/EmulatorJS)** diambil dari volume `/data/assets` (`ASSETS_DIR`), **bukan**
-  dibake ke image — jadi hasil upload ROM dari UI & aset EmulatorJS **awet** setelah image di-update.
+- **Dockerfile multi-stage**: stage *build* memakai Node 22 untuk `npm run build` → `dist/` **dan
+  mengunduh serta men-bake EmulatorJS (core `.wasm`/`.data`) ke `/app/emulatorjs`** (MIT, aman dibundel).
+  Stage *runtime* berisi `server/`, `dist/`, `emulatorjs/`, dan dependency runtime (express + socket.io).
+- **EmulatorJS sudah ada di dalam image** → deployment baru langsung punya emulator, **tanpa unduh lagi**.
+  **BIOS + ROM** tetap dari volume `/data/assets` (`ASSETS_DIR`) karena file berhak cipta milik Anda —
+  dan hasil upload ROM dari UI ikut awet di sana.
 
-### 1. Siapkan folder aset di VPS
+### 1. Siapkan folder aset di VPS (cukup BIOS + ROM)
 ```bash
-mkdir -p /var/www/rentalps-virtual/rentalps-assets/{roms,bios,emulatorjs}
-# isi sesuai bagian "Persiapan File BIOS, ROM .chd, dan EmulatorJS":
-#   rentalps-assets/bios/scph5501.bin
-#   rentalps-assets/roms/*.chd
-#   rentalps-assets/emulatorjs/data/
+mkdir -p /var/www/rentalps-virtual/rentalps-assets/{roms,bios}
+#   rentalps-assets/bios/scph5501.bin   (WAJIB 1 file BIOS Anda)
+#   rentalps-assets/roms/*.chd          (opsional; bisa juga upload via UI)
+# EmulatorJS TIDAK perlu diletakkan di sini — sudah dibake ke image.
 ```
 
 ### 2. Jalankan via aaPanel → Docker → Compose (编排)
