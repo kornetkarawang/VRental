@@ -334,3 +334,58 @@ kembali normal ke STUN-only (tanpa error).
 > **Catatan bandwidth:** TURN me-relay video, sehingga memakai bandwidth & CPU server. Untuk ruko
 > kecil ini wajar; untuk skala besar pertimbangkan coturn di host terpisah.
 
+---
+
+## Deployment dengan Docker (aaPanel)
+
+Repo sudah berisi `Dockerfile`, `docker-compose.yml`, dan workflow GitHub Actions
+(`.github/workflows/docker.yml`).
+
+### Cara kerja
+- **GitHub Actions** (push ke `main`): job `test` (typecheck + unit test) → job `docker`
+  build image multi-stage lalu **push ke Docker Hub** sebagai
+  `devlover0594/rentalps-virtual:latest` (+ tag sha).
+  - Wajib set secrets repo: **`DOCKERHUB_USERNAME`** (`devlover0594`) dan
+    **`DOCKERHUB_PASSWORD`** (access token Docker Hub).
+- **Dockerfile multi-stage**: stage *build* memakai Node 22 untuk `npm run build` → `dist/`;
+  stage *runtime* hanya berisi `server/`, `dist/`, dan dependency runtime (express + socket.io).
+- **Aset (BIOS/ROM/EmulatorJS)** diambil dari volume `/data/assets` (`ASSETS_DIR`), **bukan**
+  dibake ke image — jadi hasil upload ROM dari UI & aset EmulatorJS **awet** setelah image di-update.
+
+### 1. Siapkan folder aset di VPS
+```bash
+mkdir -p /var/www/rentalps-virtual/rentalps-assets/{roms,bios,emulatorjs}
+# isi sesuai bagian "Persiapan File BIOS, ROM .chd, dan EmulatorJS":
+#   rentalps-assets/bios/scph5501.bin
+#   rentalps-assets/roms/*.chd
+#   rentalps-assets/emulatorjs/data/
+```
+
+### 2. Jalankan via aaPanel → Docker → Compose (编排)
+Salin `docker-compose.yml` ke server (atau tempel isinya di UI Compose), sesuaikan
+`CLIENT_ORIGIN` (dan `TURN_*` bila dipakai), lalu deploy. Compose me-mount
+`./rentalps-assets:/data/assets` dan memetakan port `3001:3001`.
+
+Baris perintah (setara, via SSH):
+```bash
+cd /var/www/rentalps-virtual
+docker compose pull
+docker compose up -d
+docker compose logs -f rentalps
+curl http://127.0.0.1:3001/api/health
+```
+
+### 3. Reverse proxy Nginx (aaPanel)
+Buat site reverse proxy ke `http://127.0.0.1:3001`, aktifkan **WebSocket** untuk `/socket.io/`
+(lihat `nginx.conf` sebagai acuan), naikkan `client_max_body_size 4096m;` untuk upload ROM,
+dan pasang **SSL Let's Encrypt** (wajib untuk WebRTC).
+
+### Build lokal (opsional, tanpa CI)
+```bash
+docker build -t rentalps-virtual:local .
+docker run --rm -p 3001:3001 -v "$PWD/rentalps-assets:/data/assets" rentalps-virtual:local
+```
+
+> **Catatan:** image dibangun untuk `linux/amd64`. Bila VPS Anda ARM, tambahkan platform
+> `linux/arm64` pada workflow (`platforms:`) dan `docker buildx --platform`.
+

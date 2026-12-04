@@ -1,0 +1,36 @@
+# Docker Compose untuk RentalPS Virtual (dipakai di aaPanel → Docker → Compose/编排)
+#
+# Alur normal: GitHub Actions build image → push ke Docker Hub → VPS pull.
+# Image diambil dari Docker Hub. Untuk build lokal, jalankan: docker compose build
+services:
+  rentalps:
+    image: devlover0594/rentalps-virtual:latest
+    # build: .            # uncomment untuk build lokal dari Dockerfile
+    container_name: rentalps-virtual
+    restart: unless-stopped
+    ports:
+      - "3001:3001"       # host:container — Nginx aaPanel proxy ke 127.0.0.1:3001
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      ASSETS_DIR: /data/assets
+      # Ganti dengan domain publik Anda (CORS Socket.io):
+      CLIENT_ORIGIN: "https://rentalps.example.com"
+      # --- WebRTC TURN (opsional, lihat bagian coturn di README) ---
+      # TURN_HOST: turn.example.com
+      # TURN_PORT: "3478"
+      # TURN_TLS_PORT: "5349"
+      # TURN_SECRET: "sama-dengan-static-auth-secret-coturn"
+      # TURN_TTL: "3600"
+      # --- Upload ROM dari UI (opsional; password bawaan sudah aktif) ---
+      # ADMIN_TOKEN: "secret-tambahan-opsional"
+      # MAX_ROM_MB: "4096"
+    volumes:
+      # ROM/BIOS/EmulatorJS di volume → awet setelah image di-rebuild/update.
+      - ./rentalps-assets:/data/assets
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
