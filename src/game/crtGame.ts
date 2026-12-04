@@ -2,6 +2,15 @@ import { formatBillingTimer } from './roomLayout';
 import type { GamepadState } from './types';
 import { createEmptyGamepad } from './types';
 
+/**
+ * Internal render resolution multiplier for the CRT canvas. The simulation is
+ * authored in a 256x192 logical space; the canvas is CRT_SCALE times larger so
+ * the texture stays crisp when the TV is viewed close on phones.
+ */
+export const CRT_SCALE = 2;
+export const CRT_LOGICAL_W = 256;
+export const CRT_LOGICAL_H = 192;
+
 export interface CrtSerializableState {
   gameId: string;
   tick: number;
@@ -35,8 +44,8 @@ export class CrtScreenController {
 
   constructor(initialGameId = 'bola99') {
     this.canvas = document.createElement('canvas');
-    this.canvas.width = 256;
-    this.canvas.height = 192;
+    this.canvas.width = CRT_LOGICAL_W * CRT_SCALE;
+    this.canvas.height = CRT_LOGICAL_H * CRT_SCALE;
     const ctx = this.canvas.getContext('2d');
     if (!ctx) throw new Error('Could not initialize 2D context for CRT screen');
     this.ctx = ctx;
@@ -440,26 +449,16 @@ export class CrtScreenController {
    */
   public render(isOn: boolean, billingSeconds: number, stationName: string) {
     const ctx = this.ctx;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
+    // Draw in the 256x192 logical space, scaled up to the larger canvas.
+    ctx.save();
+    ctx.scale(CRT_SCALE, CRT_SCALE);
+    const w = CRT_LOGICAL_W;
+    const h = CRT_LOGICAL_H;
 
     if (!isOn) {
-      // Classic dark CRT glass with subtle standby reflection & AV channel hint
+      // Plain dark CRT standby (no glare streaks -> easier on the eyes)
       ctx.fillStyle = '#0c1017';
       ctx.fillRect(0, 0, w, h);
-
-      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(22, 16);
-      ctx.lineTo(88, 16);
-      ctx.moveTo(18, 28);
-      ctx.lineTo(54, 28);
-      ctx.stroke();
-
-      ctx.fillStyle = '#22c55e';
-      ctx.font = 'bold 12px monospace';
-      ctx.fillText('AV-1', 16, 28);
 
       ctx.fillStyle = '#64748b';
       ctx.font = 'bold 11px sans-serif';
@@ -470,6 +469,7 @@ export class CrtScreenController {
       ctx.fillText('Duduk di kursi untuk mulai', w / 2, h / 2 + 14);
       ctx.textAlign = 'left';
       this.drawScanlines(ctx, w, h);
+      ctx.restore();
       return;
     }
 
@@ -508,6 +508,7 @@ export class CrtScreenController {
     }
 
     this.drawScanlines(ctx, w, h);
+    ctx.restore();
   }
 
   private drawSoccer(ctx: CanvasRenderingContext2D, w: number, h: number) {

@@ -202,7 +202,7 @@ export class RentalRoom {
       opacity: 0.55,
     });
 
-    /** @type {Map<string, { group: THREE.Group, screenMaterial: THREE.MeshStandardMaterial, powerLedMaterial: THREE.MeshStandardMaterial, crtLight: THREE.PointLight | null, emulator: EmulatorManager }>} */
+    /** @type {Map<string, { group: THREE.Group, screenMaterial: THREE.MeshBasicMaterial, powerLedMaterial: THREE.MeshStandardMaterial, crtLight: THREE.PointLight | null, emulator: EmulatorManager }>} */
     this.tvRigs = new Map();
     /** @type {THREE.Mesh[]} */
     this.seatClickMeshes = [];
@@ -650,14 +650,12 @@ export class RentalRoom {
       crtStand.position.set(0, 0.79, 0.02);
       tvUnit.add(crtStand);
 
-      const screenMaterial = new THREE.MeshStandardMaterial({
+      // Self-lit CRT panel: unlit (MeshBasicMaterial) so there is NO specular/IBL
+      // reflection and no tone-mapping wash -> crisp, glare-free, easy on the eyes.
+      const screenMaterial = new THREE.MeshBasicMaterial({
         color: 0xffffff,
         map: tex,
-        emissive: 0xffffff,
-        emissiveMap: tex,
-        emissiveIntensity: 0.85,
-        roughness: 0.18,
-        metalness: 0.05,
+        toneMapped: false,
       });
       const crtScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.56), screenMaterial);
       crtScreen.position.set(0, 1.17, 0.205);

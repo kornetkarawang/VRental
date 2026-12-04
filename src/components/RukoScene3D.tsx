@@ -235,7 +235,8 @@ export function RukoScene3D({
 
         entry.emulator.setBuiltInGame(st.gameId, st.romUrl, st.gameTitle, st.core);
         entry.powerLedMaterial.emissiveIntensity = st.isOn ? 1.8 : 0.0;
-        entry.screenMaterial.emissiveIntensity = st.isOn ? 0.95 : 0.15;
+        // Screen is an unlit panel; dim it (via color) when the TV is off.
+        entry.screenMaterial.color.setHex(st.isOn ? 0xffffff : 0x2b303b);
         if (entry.crtLight) {
           entry.crtLight.intensity = st.isOn ? 1.35 : 0.0;
         }

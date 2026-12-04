@@ -42,6 +42,9 @@ export class EmulatorManager {
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.minFilter = THREE.LinearFilter;
     this.texture.magFilter = THREE.LinearFilter;
+    // Sharper when the screen is viewed at an oblique angle (no mipmaps since the
+    // canvas updates every frame).
+    this.texture.anisotropy = 4;
 
     /** @type {{ name: string, core: 'psx' | 'gba' | 'nes' | 'snes', sizeKb: number, loadedAt: number } | null} */
     this.loadedRom = null;

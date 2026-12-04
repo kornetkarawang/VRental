@@ -59,6 +59,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   enter the repo or the CI image).
 
 ### Fixed
+- **CRT display comfort** — the TV screen now uses an unlit `MeshBasicMaterial` (tone-mapping off),
+  which removes the specular/IBL **reflection/glare** and the ACES color wash, giving a crisp, vivid,
+  easier-on-the-eyes image. The canvas is rendered at 2× resolution (512×384) with anisotropic
+  filtering for sharpness when viewed close on phones. The standby screen's drawn "reflection"
+  streaks were removed.
 - **EmulatorJS boot crash** — `setupKeys()` in EmulatorJS 4.2.3 iterates players 0..3; the previous
   `EJS_defaultControls` only had slots 0 & 1, causing `Cannot read properties of undefined (reading
   '0')` and a hang on the loading screen. Now all four slots are provided.
