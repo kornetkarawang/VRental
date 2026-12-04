@@ -168,6 +168,12 @@ export class PS1Machine {
     if (romUrl) this.romUrl = romUrl;
     if (gameTitle) this.gameTitle = gameTitle;
 
+    // Always start from a clean slate. EmulatorJS is a page-level singleton, so a
+    // stale loader script from a previous boot would make the `!this.loaderScript`
+    // guard below skip live emulation and the TV would silently fall back to the
+    // built-in simulation (the "game doesn't appear" bug). Halt first, then boot.
+    this.halt();
+
     this.isBooted = true;
     this.bootStage = 'bios';
     this.biosTimer = 1.5;
@@ -275,6 +281,17 @@ export class PS1Machine {
       return canvas;
     }
     return null;
+  }
+
+  /**
+   * True when EmulatorJS reported a fatal start failure (e.g. an incompatible or
+   * corrupt ROM). Lets the UI show a clear error instead of hanging on "loading".
+   * @returns {boolean}
+   */
+  bootFailed() {
+    if (!this.usingLiveEjs || typeof window === 'undefined') return false;
+    const em = /** @type {any} */ (window).EJS_emulator;
+    return Boolean(em && em.failedToStart);
   }
 
   /**

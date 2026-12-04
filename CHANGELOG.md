@@ -94,6 +94,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   enter the repo or the CI image).
 
 ### Fixed
+- **Selected ROM silently fell back to the built-in simulation instead of booting** — EmulatorJS is a
+  page-level singleton, but `PS1Machine.boot()` gated on `!this.loaderScript`; a stale loader script from
+  a previous boot made the gate fail, so `usingLiveEjs` stayed false and the TV showed the fake sim even
+  though BIOS/ROM/EmulatorJS were all available. `boot()` now always tears down any prior instance
+  (`halt()`) before starting, so every selection reliably boots the real game.
+- **Emulator failures are now visible** — when EmulatorJS reports `failedToStart` (bad/incompatible ROM,
+  e.g. a raw `.bin` that needs a `.cue`), the TV shows a clear "GAGAL MEMUAT ROM" screen instead of
+  hanging on "MEMUAT EMULATOR PS1…" forever.
 - **Seated TV perspective is now perfectly frontal** — the seated camera sits on the screen's normal
   axis at the screen-center height and looks straight at the center, removing the previous downward
   tilt that made the screen look asymmetric/keystoned ("tilted up").

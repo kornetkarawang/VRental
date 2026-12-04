@@ -231,7 +231,7 @@ export class EmulatorManager {
     }
 
     // 1b. EmulatorJS is the active engine but its canvas isn't ready yet ->
-    // show a clear "loading" screen instead of the built-in simulation.
+    // show a clear "loading" (or "failed") screen instead of the built-in simulation.
     if (
       isOn &&
       isHost &&
@@ -239,7 +239,11 @@ export class EmulatorManager {
       this.ps1Machine.bootStage === 'running' &&
       this.ctx
     ) {
-      this.renderEjsLoading(gameTitle || 'PlayStation', billingSeconds);
+      if (this.ps1Machine.bootFailed()) {
+        this.renderEjsError(gameTitle || 'PlayStation', billingSeconds);
+      } else {
+        this.renderEjsLoading(gameTitle || 'PlayStation', billingSeconds);
+      }
       this.texture.needsUpdate = true;
       return;
     }
@@ -380,7 +384,53 @@ export class EmulatorManager {
   }
 
   /**
-   * Renders custom ROM BIOS / interactive test screen when a .bin/.iso/.gba file is loaded.
+   * Renders a clear failure frame when EmulatorJS could not start the game
+   * (bad/incompatible ROM) instead of hanging forever on the loading screen.
+   * @param {string} gameTitle
+   * @param {number} billingSeconds
+   */
+  renderEjsError(gameTitle, billingSeconds) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+
+    ctx.fillStyle = '#160a0c';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(0, 0, w, 22);
+    ctx.fillStyle = '#fecaca';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText('CORE: PSX · ERROR', 8, 15);
+
+    const mins = String(Math.floor(billingSeconds / 60)).padStart(2, '0');
+    const secs = String(billingSeconds % 60).padStart(2, '0');
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(`${mins}:${secs}`, w - 8, 15);
+    ctx.textAlign = 'center';
+
+    ctx.fillStyle = '#fca5a5';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('GAGAL MEMUAT ROM', w / 2, h / 2 - 10);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(String(gameTitle || '').slice(0, 26), w / 2, h / 2 + 8);
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = '9px monospace';
+    ctx.fillText('ROM mungkin rusak / format tidak didukung.', w / 2, h / 2 + 26);
+    ctx.fillText('Coba .chd atau .cue, atau cek Console.', w / 2, h / 2 + 40);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+  }
+
+  /**
+   * Renders a custom ROM BIOS / interactive test screen when a .bin/.iso/.gba file is loaded.
    * @param {GamepadState} pad
    * @param {number} billingSeconds
    */
