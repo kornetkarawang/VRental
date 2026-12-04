@@ -67,11 +67,13 @@ export function isSyntheticEmulatorKeyEvent(evt) {
 }
 
 /**
- * Builds the `window.EJS_defaultControls` structure for Player 1 (index 0) and Player 2 (index 1).
+ * Builds the `window.EJS_defaultControls` structure for Players 1-4 (indices 0-3).
+ * EmulatorJS 4.2.3 iterates all 4 player slots in setupKeys(), so 2 & 3 MUST
+ * exist (even empty) or it throws "Cannot read properties of undefined".
  */
 export function buildEmulatorJsDefaultControls() {
   /** @type {Record<number, Record<number, { value: string, value2: string }>>} */
-  const controls = { 0: {}, 1: {} };
+  const controls = { 0: {}, 1: {}, 2: {}, 3: {} };
   for (const binding of Object.values(EJS_KEY_BINDINGS.P1)) {
     controls[0][binding.ejsIndex] = { value: binding.ejsValue, value2: binding.ejsButton2 };
   }
@@ -205,7 +207,7 @@ export class PS1Machine {
       quickLoad: false,
       screenshot: false,
       cacheManager: false,
-      exitEmulador: false,
+      exitEmulator: false,
     };
 
     const assets = await fetchPs1AssetsStatus();

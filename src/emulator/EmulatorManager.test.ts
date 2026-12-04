@@ -10,6 +10,15 @@ import {
 } from './PS1Machine.js';
 import { createEmptyGamepad } from '../game/types';
 
+test('buildEmulatorJsDefaultControls includes all 4 player slots (prevents setupKeys crash)', () => {
+  const controls = buildEmulatorJsDefaultControls();
+  // EmulatorJS 4.2.3 iterates players 0..3; missing slots throw "reading '0' of undefined".
+  assert.deepEqual(Object.keys(controls).map(Number).sort(), [0, 1, 2, 3]);
+  assert.ok(controls[0] && controls[1] && controls[2] && controls[3]);
+  assert.deepEqual(controls[2], {});
+  assert.deepEqual(controls[3], {});
+});
+
 test('detectCoreFromFilename maps .chd/.bin/.iso/.gba/.nes/.sfc to proper EmulatorJS cores', () => {
   assert.equal(detectCoreFromFilename('tekken3.chd'), 'psx');
   assert.equal(detectCoreFromFilename('Winning_Eleven_2002.bin'), 'psx');
