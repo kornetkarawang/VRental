@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Runtime assets: BIOS / ROM / self-hosted EmulatorJS.
+# Large + copyrighted -> NEVER commit. Seed them on each machine (see README).
+public/
+rentalps-assets/

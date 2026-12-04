@@ -169,6 +169,29 @@ progress. Panel juga menampilkan daftar ROM + tombol hapus.
 > seluruh `ASSETS_DIR`) wajib di-**mount sebagai volume**, bukan ditulis di dalam layer image. Contoh
 > compose: `volumes: - ./rentalps-assets:/data/assets` dengan `ASSETS_DIR=/data/assets`.
 
+### 6. Isi cepat sekali jalan (skrip seed)
+
+Daripada menyalin manual, gunakan skrip untuk menaruh **EmulatorJS + BIOS + ROM** sekaligus ke folder
+aset (berlaku untuk `public/` lokal maupun volume `/data/assets` di VPS):
+
+```bash
+node scripts/seed-assets.mjs \
+  --dest public \
+  --ejs  "/path/to/ejs" \
+  --bios "/path/to/SCPH-5501.BIN" \
+  --rom  "/path/to/Crash Bandicoot 3 - Warped.chd"
+```
+
+- `--dest` default = `ASSETS_DIR` env atau `public`. Di VPS pakai `--dest /data/assets`.
+- `--ejs` menerima folder yang **berisi** `data/` **atau** folder `data/` itu sendiri.
+- BIOS otomatis disalin ke `bios/scph5501.bin` (huruf kecil, agar cocok di Linux yang case-sensitive).
+- Tambahkan beberapa `--rom` untuk menaruh banyak ROM sekaligus.
+
+> **Penting:** folder `public/` (BIOS/ROM/EmulatorJS) **sudah di-`.gitignore`** — besar & berhak
+> cipta, jadi **tidak ikut ke repo/image CI**. Di VPS, jalankan `seed-assets.mjs --dest /data/assets`
+> sekali (atau `scp` file-nya), lalu `docker compose up -d`. ROM tambahan juga bisa diunggah lewat
+> panel **Upload ROM** di UI.
+
 ---
 
 ## Menjalankan di Lokal (Development)
