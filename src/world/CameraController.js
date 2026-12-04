@@ -41,26 +41,29 @@ export class CameraController {
         const fZ = Math.cos(st.rotationY);
         const aspect = this.camera.aspect;
 
-        // Orientation-aware framing so the CRT game view is as large as possible
+        // Screen center in world space (crtScreen local (0,1.17,0.205) rotated by
+        // station yaw). Placing the camera on the screen's normal axis at the SAME
+        // height and looking straight at the center gives a perfectly frontal,
+        // symmetric view (no vertical keystone / "tilted up" perspective).
+        const SCREEN_CENTER_Y = 1.17;
+        const SCREEN_FWD = 0.205;
+        const sx = st.position.x + fX * SCREEN_FWD;
+        const sz = st.position.z + fZ * SCREEN_FWD;
+
+        // Orientation-aware distance so the CRT game view is as large as possible
         // on phones while keeping the whole screen visible (no cropped HUD).
         let camDist;
-        let camHeight;
-        let lookY;
         if (aspect < 1) {
           // Portrait: pull in so the screen fills the width; controls dock to the bottom.
           camDist = Math.min(2.0, Math.max(1.12, 1.04 / aspect));
-          camHeight = 1.3;
-          lookY = 1.06;
         } else {
           // Landscape / desktop: frame the screen tall & centered, leaving side gutters
           // for the left (D-pad) and right (face) gamepad clusters.
           camDist = Math.max(0.92, 1.5 / aspect);
-          camHeight = 1.34;
-          lookY = 1.12;
         }
 
-        _camGoal.set(st.position.x + fX * camDist, camHeight, st.position.z + fZ * camDist);
-        _lookGoal.set(st.position.x + fX * 0.2, lookY, st.position.z + fZ * 0.2);
+        _camGoal.set(sx + fX * camDist, SCREEN_CENTER_Y, sz + fZ * camDist);
+        _lookGoal.set(sx, SCREEN_CENTER_Y, sz);
 
         this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 9.0, dt);
         this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camGoal.y, 9.0, dt);

@@ -59,6 +59,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   enter the repo or the CI image).
 
 ### Fixed
+- **Seated TV perspective is now perfectly frontal** — the seated camera sits on the screen's normal
+  axis at the screen-center height and looks straight at the center, removing the previous downward
+  tilt that made the screen look asymmetric/keystoned ("tilted up").
 - **CRT display comfort** — the TV screen now uses an unlit `MeshBasicMaterial` (tone-mapping off),
   which removes the specular/IBL **reflection/glare** and the ACES color wash, giving a crisp, vivid,
   easier-on-the-eyes image. The canvas is rendered at 2× resolution (512×384) with anisotropic
