@@ -8,7 +8,7 @@ interface RomAdminModalProps {
   onCatalogChanged?: () => void;
 }
 
-const TOKEN_KEY = 'rentalps_admin_token';
+const TOKEN_KEY = 'rentalps_admin_password';
 
 function formatSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return '—';
@@ -66,7 +66,7 @@ export function RomAdminModal({ open, onClose, onCatalogChanged }: RomAdminModal
 
   const handleUpload = (file: File) => {
     if (!token) {
-      setMsg({ kind: 'err', text: 'Isi Token Admin terlebih dahulu.' });
+      setMsg({ kind: 'err', text: 'Masukkan password admin terlebih dahulu.' });
       return;
     }
     if (config && !config.uploadEnabled) {
@@ -160,19 +160,19 @@ export function RomAdminModal({ open, onClose, onCatalogChanged }: RomAdminModal
           {/* Token */}
           <div className="space-y-1.5">
             <label htmlFor="admin-token" className="block text-xs font-medium text-slate-300">
-              Token Admin
+              Password Admin
             </label>
             <input
               id="admin-token"
               type="password"
               value={token}
               onChange={(e) => persistToken(e.target.value)}
-              placeholder="Isi ADMIN_TOKEN yang ada di server (.env)"
+              placeholder="Masukkan password admin"
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#0c1018] border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
             />
             {config && !config.uploadEnabled && (
               <p className="text-[11px] text-rose-400">
-                Upload sedang dinonaktifkan di server. Set <code className="text-amber-300">ADMIN_TOKEN</code> di .env lalu restart PM2.
+                Upload sedang dinonaktifkan di server.
               </p>
             )}
             {config?.uploadEnabled && (

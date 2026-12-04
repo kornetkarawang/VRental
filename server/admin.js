@@ -5,37 +5,76 @@ import crypto from 'node:crypto';
 import { EXTENSION_CORE } from './roms.js';
 
 /**
- * Uploads are enabled only when an ADMIN_TOKEN is configured. This keeps the
- * feature opt-in and safe-by-default (no token -> no write access).
- * @param {NodeJS.ProcessEnv} [env]
+ * Hardcoded admin password, stored ONLY as a scrypt hash (never plaintext).
+ * The client sends the password; the server verifies it against this hash.
+ * Format: scrypt$<saltHex>$<hashHex>  (params N=16384,r=8,p=1,keylen=32).
+ *
+ * Rotate it by running:  node scripts/hash-password.mjs "NewPassword"
+ * and pasting the output below.
  */
-export function isUploadEnabled(env = process.env) {
-  return Boolean(env.ADMIN_TOKEN);
+const ADMIN_PASSWORD_HASH =
+  'scrypt$1312c9c879628aa35936179f904fa082$3418ea0632c44ca66eb742bc35f0bfe6f31cf680e96fcbf84ef864003ae2f683';
+
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
+
+/**
+ * Verifies a candidate password against the embedded scrypt hash (timing-safe).
+ * @param {string} candidate
+ * @returns {boolean}
+ */
+export function verifyPasswordHash(candidate) {
+  const parts = ADMIN_PASSWORD_HASH.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !candidate) return false;
+  const salt = Buffer.from(parts[1], 'hex');
+  const expected = Buffer.from(parts[2], 'hex');
+  const derived = crypto.scryptSync(String(candidate), salt, expected.length, SCRYPT_PARAMS);
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
 }
 
 /**
- * Timing-safe check of the admin token supplied via `X-Admin-Token` header or
- * an `Authorization: Bearer <token>` header.
+ * Uploads are always enabled because a built-in admin password is configured.
+ * Setting ADMIN_TOKEN additionally allows that token as an alternative secret.
+ * @param {NodeJS.ProcessEnv} [env]
+ */
+export function isUploadEnabled(env = process.env) {
+  return Boolean(ADMIN_PASSWORD_HASH) || Boolean(env.ADMIN_TOKEN);
+}
+
+/** Extracts the admin secret from X-Admin-Token or Authorization: Bearer. */
+function extractSecret(/** @type {{ headers: Record<string, string | string[] | undefined> }} */ req) {
+  const header = String(req.headers['x-admin-token'] || '');
+  const auth = String(req.headers['authorization'] || '');
+  const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7) : '';
+  return header || bearer;
+}
+
+/**
+ * Authorizes a request by the provided secret: it must match either the
+ * hardcoded admin password (scrypt) or the optional ADMIN_TOKEN env value.
  * @param {{ headers: Record<string, string | string[] | undefined> }} req
  * @param {NodeJS.ProcessEnv} [env]
  * @returns {boolean}
  */
 export function verifyAdminToken(req, env = process.env) {
-  const secret = env.ADMIN_TOKEN;
-  if (!secret) return false;
-  const header = String(req.headers['x-admin-token'] || '');
-  const auth = String(req.headers['authorization'] || '');
-  const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7) : '';
-  const provided = header || bearer;
+  const provided = extractSecret(req);
   if (!provided) return false;
-  const a = Buffer.from(provided, 'utf8');
-  const b = Buffer.from(String(secret), 'utf8');
-  if (a.length !== b.length) return false;
-  try {
-    return crypto.timingSafeEqual(a, b);
-  } catch {
-    return false;
+
+  if (verifyPasswordHash(provided)) return true;
+
+  const envToken = env.ADMIN_TOKEN;
+  if (envToken) {
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(String(envToken), 'utf8');
+    if (a.length === b.length) {
+      try {
+        return crypto.timingSafeEqual(a, b);
+      } catch {
+        return false;
+      }
+    }
   }
+  return false;
 }
 
 // Only letters, digits, spaces and a few safe punctuation marks; no path
