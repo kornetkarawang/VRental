@@ -361,8 +361,14 @@ kembali normal ke STUN-only (tanpa error).
 
 ## Deployment dengan Docker (aaPanel)
 
-Repo sudah berisi `Dockerfile`, `docker-compose.yml`, dan workflow GitHub Actions
+Repo sudah berisi `Dockerfile`, `docker-compose.yml`, `deploy.sh`, dan workflow GitHub Actions
 (`.github/workflows/docker.yml`).
+
+> **Quick start (VPS) — sekali jalan, sisanya tinggal `./deploy.sh`:**
+> 1. EmulatorJS **sudah dibake ke image** (tidak perlu unduh apa pun).
+> 2. Taruh **BIOS** (+ opsional ROM) ke volume `rentalps-assets` — pilih salah satu:
+>    **File Manager aaPanel**, **`node scripts/seed-assets.mjs`**, atau **upload lewat UI**.
+> 3. `docker compose up -d` (atau `./deploy.sh`). Buka domain → duduk di TV → game PS1 asli jalan.
 
 ### Cara kerja
 - **GitHub Actions** (push ke `main`): job `test` (typecheck + unit test) → job `docker`
@@ -378,13 +384,28 @@ Repo sudah berisi `Dockerfile`, `docker-compose.yml`, dan workflow GitHub Action
   **BIOS + ROM** tetap dari volume `/data/assets` (`ASSETS_DIR`) karena file berhak cipta milik Anda —
   dan hasil upload ROM dari UI ikut awet di sana.
 
-### 1. Siapkan folder aset di VPS (cukup BIOS + ROM)
+### 1. Isi aset sekali saja (cukup BIOS + ROM) — pilih salah satu
+
+**Opsi A — File Manager aaPanel (paling simpel, tanpa SSH):**
+Buka folder `rentalps-assets` di server, lalu:
+- taruh BIOS sebagai `bios/scph5501.bin` (nama **huruf kecil**, wajib), dan
+- taruh ROM di `roms/` (mis. `Crash Bandicoot 3.cue` + `.bin`, atau `.chd`/`.iso`).
+
+**Opsi B — skrip seed (sekali, via SSH):**
 ```bash
-mkdir -p /var/www/rentalps-virtual/rentalps-assets/{roms,bios}
-#   rentalps-assets/bios/scph5501.bin   (WAJIB 1 file BIOS Anda)
-#   rentalps-assets/roms/*.chd          (opsional; bisa juga upload via UI)
-# EmulatorJS TIDAK perlu diletakkan di sini — sudah dibake ke image.
+node scripts/seed-assets.mjs \
+  --dest /var/www/rentalps-virtual/rentalps-assets \
+  --bios /path/ke/SCPH-5501.BIN \
+  --rom  "/path/ke/Crash Bandicoot 3 - Warped.chd"
 ```
+(EmulatorJS tidak perlu di-seed — sudah di image. Skrip otomatis menamai BIOS jadi `scph5501.bin`.)
+
+**Opsi C — upload lewat UI (tanuh sentuh file server):**
+Deploy dulu (tanpa ROM pun jalan), lalu buka **Upload ROM** → masukkan password admin → unggah ROM.
+ROM langsung muncul di dropdown semua pemain. (BIOS tetap perlu 1× lewat Opsi A/B.)
+
+> **Keamanan/legal:** BIOS & ROM adalah konten berhak-cipta milik Anda sendiri — **tidak pernah**
+> di-commit ke repo atau di-bake ke image publik. Karena itu CI image hanya berisi EmulatorJS.
 
 ### 2. Jalankan via aaPanel → Docker → Compose (编排)
 
@@ -412,19 +433,15 @@ docker compose logs -f rentalps
 curl http://127.0.0.1:3001/api/health
 ```
 
-**Skrip update cepat** (setelah Actions menerbitkan image baru) — simpan sebagai `deploy.sh`:
+**Update cepat** (setelah Actions menerbitkan image baru) — gunakan `deploy.sh` yang sudah ada di repo:
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-cd /opt/aaPanel_docker/compose/rentalps
-docker compose pull rentalps          # tarik image devlover0594/vrental:latest terbaru
-docker compose up -d rentalps         # recreate container, volume aset tetap utuh
-docker image prune -f                 # bersihkan layer lama
-curl -fsS http://127.0.0.1:3001/api/health && echo
+cd /opt/aaPanel_docker/compose/rentalps   # folder berisi docker-compose.yml + rentalps-assets
+chmod +x deploy.sh 2>/dev/null || true
+./deploy.sh
 ```
-```bash
-chmod +x deploy.sh && ./deploy.sh
-```
+`deploy.sh` melakukan: `docker compose pull` → `up -d` → `image prune` → cek `/api/health`, dan
+memperingatkan bila BIOS/ROM di volume belum ada (TV akan fallback ke simulasi). Bisa dioverride
+lewat env: `COMPOSE_DIR`, `SERVICE`, `HEALTH_URL`, `ASSETS_DIR`.
 
 ### 3. Reverse proxy Nginx (aaPanel)
 Buat site reverse proxy ke `http://127.0.0.1:3001`, aktifkan **WebSocket** untuk `/socket.io/`

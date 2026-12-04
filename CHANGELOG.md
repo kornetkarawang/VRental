@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   self-hosted EmulatorJS v4.2.3 into the image; `docker-compose.yml` mounts `./rentalps-assets:/data/assets`
   so BIOS/ROM/uploads survive image updates; GitHub Actions `.github/workflows/docker.yml`
   (typecheck + unit tests → buildx push `devlover0594/vrental:latest` + sha).
+- **One-command deploy** — `deploy.sh` (pull → up → prune → health check) with a first-run reminder
+  when BIOS/ROM are missing from the volume. EmulatorJS is baked, so only BIOS (1 file) + ROMs need a
+  one-time drop (File Manager / `seed-assets.mjs` / UI upload); copyrighted BIOS/ROM are never baked
+  into the public CI image.
 - **Tests** — unit tests for ROM scanning, catalog re-pointing, TURN credentials, admin sanitizer /
   token / password / streaming, and the 4-player controls regression.
 
